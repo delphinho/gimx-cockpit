@@ -64,6 +64,9 @@ these three features are then not available.
 
 ## Getting started
 
+**New to GIMX Cockpit? Follow the [step-by-step setup guide](docs/setup-guide.md)**
+(wheel base, rim and pedals, with screenshots). The short version:
+
 1. Unzip the release anywhere, for example `C:\GIMX Cockpit`, and run `GimxCockpit.exe`.
 2. **Profile tab:** *New …*, choose the emulated wheel (for a Brook adapter: *Logitech G27*),
    then assign steering, pedals and buttons. Set *Wheel base range* to the range set in your wheel's software.
