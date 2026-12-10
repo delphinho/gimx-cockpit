@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A2F38"/>
+      <stop offset="1" stop-color="#15181D"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2F4F7"/>
+      <stop offset="1" stop-color="#B9C0CA"/>
+    </linearGradient>
+  </defs>
+  <!-- background tile -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#3D8BFD" stroke-opacity="0" stroke-width="0"/>
+  <!-- steering wheel, turned slightly -->
+  <g transform="rotate(-14 128 136)">
+    <circle cx="128" cy="136" r="78" fill="none" stroke="url(#rim)" stroke-width="32"/>
+    <!-- spokes -->
+    <path d="M57 140 L100 132" stroke="#9AA3AE" stroke-width="28" stroke-linecap="round"/>
+    <path d="M199 140 L156 132" stroke="#9AA3AE" stroke-width="28" stroke-linecap="round"/>
+    <path d="M128 162 L128 206" stroke="#9AA3AE" stroke-width="28" stroke-linecap="round"/>
+    <!-- hub -->
+    <circle cx="128" cy="136" r="30" fill="#9AA3AE"/>
+    <circle cx="128" cy="136" r="16" fill="#3D8BFD"/>
+    <!-- top center marker -->
+    <rect x="112" y="38" width="32" height="34" rx="4" fill="#3D8BFD"/>
+  </g>
+</svg>

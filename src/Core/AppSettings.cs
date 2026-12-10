@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+
+namespace GimxCockpit.Core
+{
+    /// <summary>Simple key=value settings file in %APPDATA%\GimxCockpit\settings.txt.</summary>
+    public sealed class AppSettings
+    {
+        public string GimxExe = "";
+        public string ConfigDir = "";
+        public string Profile = "";
+        public string Port = "";
+        public bool AutoRestart = true;
+        public bool ShowForceFeedback = true;
+        public int RestartDelaySeconds = 3;
+        public InputRef ReconnectButton;   // wheel button that restarts GIMX (held ~1 s), null = none
+
+        public string FilePath { get; private set; }
+
+        public static string DefaultFolder()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GimxCockpit");
+        }
+
+        public static AppSettings Load(string path = null)
+        {
+            var s = new AppSettings { FilePath = path ?? Path.Combine(DefaultFolder(), "settings.txt") };
+            if (!File.Exists(s.FilePath)) return s;
+            foreach (var raw in File.ReadAllLines(s.FilePath))
+            {
+                int eq = raw.IndexOf('=');
+                if (eq <= 0) continue;
+                string k = raw.Substring(0, eq).Trim(), v = raw.Substring(eq + 1).Trim();
+                switch (k)
+                {
+                    case "gimx_exe": s.GimxExe = v; break;
+                    case "config_dir": s.ConfigDir = v; break;
+                    case "profile": s.Profile = v; break;
+                    case "port": s.Port = v; break;
+                    case "auto_restart": s.AutoRestart = v == "1"; break;
+                    case "show_force_feedback": s.ShowForceFeedback = v == "1"; break;
+                    case "reconnect_button": s.ReconnectButton = ParseRef(v); break;
+                    case "restart_delay":
+                        int d; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out d)) s.RestartDelaySeconds = Math.Max(1, Math.Min(60, d));
+                        break;
+                }
+            }
+            return s;
+        }
+
+        // "deviceId|index|device name"
+        static string FormatRef(InputRef r)
+        {
+            return r == null ? "" : r.DeviceId.ToString(CultureInfo.InvariantCulture) + "|" + r.Index.ToString(CultureInfo.InvariantCulture) + "|" + r.DeviceName;
+        }
+
+        static InputRef ParseRef(string v)
+        {
+            var parts = v.Split(new[] { '|' }, 3);
+            int id, index;
+            if (parts.Length != 3 || parts[2].Length == 0
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out id)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out index)) return null;
+            return new InputRef { DeviceName = parts[2], DeviceId = id, Index = index };
+        }
+
+        public void Save()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+            var lines = new List<string>
+            {
+                "gimx_exe=" + GimxExe,
+                "config_dir=" + ConfigDir,
+                "profile=" + Profile,
+                "port=" + Port,
+                "auto_restart=" + (AutoRestart ? "1" : "0"),
+                "show_force_feedback=" + (ShowForceFeedback ? "1" : "0"),
+                "restart_delay=" + RestartDelaySeconds.ToString(CultureInfo.InvariantCulture),
+                "reconnect_button=" + FormatRef(ReconnectButton),
+            };
+            File.WriteAllLines(FilePath, lines);
+        }
+    }
+
+    public static class GimxPaths
+    {
+        /// <summary>Usual install folders of GIMX on Windows.</summary>
+        public static IEnumerable<string> CandidateExes()
+        {
+            var bases = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                @"C:\Program Files", @"C:\Program Files (x86)",
+            };
+            foreach (var b in bases.Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase))
+                yield return Path.Combine(b, "GIMX", "gimx.exe");
+        }
+
+        /// <summary>gimx.exe shipped next to GIMX Cockpit (the improved build).</summary>
+        public static string BundledExe()
+        {
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gimx.exe");
+        }
+
+        public static bool IsInstalledGimx(string path)
+        {
+            return CandidateExes().Any(c => string.Equals(Path.GetFullPath(c), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static string FindGimx(string configured)
+        {
+            // 1. a gimx.exe the user chose on purpose (not the standard installation)
+            if (!string.IsNullOrEmpty(configured) && File.Exists(configured) && !IsInstalledGimx(configured)) return configured;
+            // 2. the improved gimx.exe shipped with the app
+            if (File.Exists(BundledExe())) return BundledExe();
+            // 3. the standard GIMX installation
+            if (!string.IsNullOrEmpty(configured) && File.Exists(configured)) return configured;
+            return CandidateExes().FirstOrDefault(File.Exists) ?? "";
+        }
+
+        /// <summary>GIMX keeps its configurations in %APPDATA%\gimx\config.</summary>
+        public static string DefaultConfigDir()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "gimx", "config");
+        }
+
+        public static string FindConfigDir(string configured)
+        {
+            if (!string.IsNullOrEmpty(configured) && Directory.Exists(configured)) return configured;
+            return DefaultConfigDir();
+        }
+
+        public static string[] ListProfiles(string configDir)
+        {
+            if (!Directory.Exists(configDir)) return new string[0];
+            return Directory.GetFiles(configDir, "*.xml").Select(Path.GetFileName)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+
+        /// <summary>Command line arguments for gimx.exe, like gimx-launcher builds them.</summary>
+        public static string BuildArguments(string port, string profileFile, bool forceFeedbackDebug)
+        {
+            // --force-updates: send a report every period even without input changes,
+            // like the GIMX launcher setup that works with the Brook adapter
+            var args = "--status --nograb --force-updates --config \"" + profileFile + "\" --port " + port;
+            if (forceFeedbackDebug) args += " --debug.haptic";
+            return args;
+        }
+    }
+}

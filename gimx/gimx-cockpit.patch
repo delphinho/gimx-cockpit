@@ -1,0 +1,967 @@
+diff --git a/core/args.c b/core/args.c
+index 905b9ed..622212e 100644
+--- a/core/args.c
++++ b/core/args.c
+@@ -83,6 +83,9 @@ static void usage()
+   printf("  --window-events : Read window events instead of hardware events.\n");
+   printf("  --keygen key: Generate a key press at gimx startup.\n");
+   printf("  --refresh n: The refresh period, in ms. Forcing the refresh period is not recommended.\n");
++  printf("  --wheel-range n: The steering range (in degrees) set in your wheel base, e.g. 900.\n"
++         "                   The steering is scaled to the range requested by the game (1 degree = 1 degree).\n"
++         "                   Overrides the wheel_range setting of the config file.\n");
+   printf("  --btstack: use btstack for the bluetooth connection.\n");
+   printf("    Btstack is the only available connection method on Windows, and an alternative connection method on Linux.\n");
+   printf("  --log filename: write messages into a log file instead of the standard output.\n");
+@@ -209,6 +212,7 @@ int args_read(int argc, char *argv[], s_gimx_params* params)
+     {"type",    required_argument, 0, 't'},
+     {"version", no_argument,       0, 'v'},
+     {"show-debug-flags", no_argument, 0, 'z'},
++    {"wheel-range", required_argument, 0, 'w'},
+     {0, 0, 0, 0}
+   };
+   
+@@ -217,7 +221,7 @@ int args_read(int argc, char *argv[], s_gimx_params* params)
+     /* getopt_long stores the option index here. */
+     int option_index = 0;
+ 
+-    c = getopt_long (argc, argv, "b:c:d:e:h:k:l:p:r:s:t:vmz", long_options, &option_index);
++    c = getopt_long (argc, argv, "b:c:d:e:h:k:l:p:r:s:t:vmzw:", long_options, &option_index);
+ 
+     /* Detect the end of the options. */
+     if (c == -1)
+@@ -441,6 +445,21 @@ int args_read(int argc, char *argv[], s_gimx_params* params)
+         exit(-1);
+         break;
+ 
++      case 'w':
++        {
++          int range = atoi(optarg);
++          if (range >= 40 && range <= 3600)
++          {
++            params->wheel_range = range;
++          }
++          else
++          {
++            gerror("Bad wheel range: %s (expected degrees, e.g. 900)\n", optarg);
++            ret = -1;
++          }
++        }
++        break;
++
+       case 'z':
+         {
+           printf("debug options:\n");
+@@ -487,6 +506,9 @@ int args_read(int argc, char *argv[], s_gimx_params* params)
+   if(params->autograb)
+     printf(_("auto-grab flag is set\n"));
+ 
++  if (params->wheel_range)
++    printf("steering scaling enabled: input wheel range is %u degrees\n", params->wheel_range);
++
+   if(!input)
+   {
+     gerror("At least a config file, an event, or a source IP:port should be specified as argument.\n");
+diff --git a/core/config_reader.c b/core/config_reader.c
+index 451fc48..d2a0ce2 100644
+--- a/core/config_reader.c
++++ b/core/config_reader.c
+@@ -1065,9 +1065,27 @@ static int ProcessForceFeedbackElement(xmlNode * a_node)
+ {
+   int ret = 0;
+   int has_device = 0;
++  unsigned int wheel_range = 0;
+ 
+   reset_entry();
+ 
++  /*
++   * Optional: steering range set in the wheel base, in degrees.
++   * Enables the steering scaling to the range requested by the game.
++   */
++  if (GetUnsignedIntProp(a_node, X_ATTR_WHEEL_RANGE, &wheel_range) != -1)
++  {
++    if (wheel_range < 40 || wheel_range > 3600)
++    {
++      gwarn("ignoring bad %s value: %u (expected degrees, e.g. 900)\n", X_ATTR_WHEEL_RANGE, wheel_range);
++      wheel_range = 0;
++    }
++  }
++  else
++  {
++    wheel_range = 0;
++  }
++
+   entry.params.ffb_tweaks.gain.rumble = 100;
+   entry.params.ffb_tweaks.gain.constant = 100;
+   entry.params.ffb_tweaks.gain.spring = 100;
+@@ -1109,6 +1127,10 @@ static int ProcessForceFeedbackElement(xmlNode * a_node)
+     cfg_set_ffb_tweaks(&entry);
+     // force FFB selection for 1st profile only
+     adapter_set_haptic_sink(entry.controller_id, entry.device.id, entry.profile_id == 0 ? 1 : 0);
++    if (entry.profile_id == 0)
++    {
++      adapter_set_wheel_range(entry.controller_id, wheel_range);
++    }
+   }
+ 
+   return ret;
+diff --git a/core/controller.c b/core/controller.c
+index d2f4843..58310e7 100644
+--- a/core/controller.c
++++ b/core/controller.c
+@@ -575,7 +575,7 @@ static int adapter_serial_read_cb(void * user, const void * buf, int status) {
+ 
+   if (status < 0) {
+     // reading with no timeout
+-    set_done();
++    set_done_error("read error on the adapter serial port (USB cable, USB power saving or adapter reset?)");
+     return -1;
+   }
+ 
+@@ -623,7 +623,7 @@ static int adapter_serial_read_cb(void * user, const void * buf, int status) {
+   }
+   if (ret < 0)
+   {
+-    set_done();
++    set_done_error("invalid data received from the adapter");
+   }
+   return ret;
+ }
+@@ -635,7 +635,7 @@ static int adapter_serial_write_cb(void * user __attribute__((unused)), int tran
+ 
+ static int adapter_serial_close_cb(void * user __attribute__((unused)))
+ {
+-  set_done();
++  set_done_error("the adapter serial port was closed (adapter unplugged?)");
+   return 0;
+ }
+ 
+@@ -1370,6 +1370,124 @@ int adapter_start()
+   return ret;
+ }
+ 
++/*
++ * Steering scaling (wheel_range in the config file, or --wheel-range).
++ *
++ * The game sets the range of the emulated wheel (e.g. 599 degrees for a car),
++ * but the range of the input wheel base can't be changed from here.
++ * Scale the wheel axis so that 1 degree of the input wheel is 1 degree in the game.
++ * Beyond the range requested by the game, the wheel axis stays at full lock.
++ */
++static int is_wheel(e_controller_type type)
++{
++  switch (type)
++  {
++    case C_TYPE_T300RS_PS4:
++    case C_TYPE_G27_PS3:
++    case C_TYPE_G29_PS4:
++    case C_TYPE_DF_PS2:
++    case C_TYPE_DFP_PS2:
++    case C_TYPE_GTF_PS2:
++      return 1;
++    default:
++      return 0;
++  }
++}
++
++/*
++ * Returns 1 if the requested range changed (the report has to be sent again).
++ */
++/*
++ * The wheel base range comes from the config file (force_feedback wheel_range attribute),
++ * or from the --wheel-range command line option.
++ */
++static unsigned int get_wheel_range(s_adapter * adapter)
++{
++  // the command line option overrides the config file
++  return gimx_params.wheel_range ? gimx_params.wheel_range : adapter->steering.wheel_range;
++}
++
++void adapter_set_wheel_range(int adapter, unsigned int range)
++{
++  if (adapter < 0 || adapter >= MAX_CONTROLLERS)
++  {
++    return;
++  }
++  adapters[adapter].steering.wheel_range = range;
++  if (range)
++  {
++    ginfo("steering scaling enabled for controller %d: wheel base range is %u degrees\n", adapter + 1, range);
++  }
++}
++
++int adapter_steering_scaling_enabled()
++{
++  int i;
++  for (i = 0; i < MAX_CONTROLLERS; ++i)
++  {
++    if (is_wheel(adapters[i].ctype) && get_wheel_range(adapters + i))
++    {
++      return 1;
++    }
++  }
++  return 0;
++}
++
++static int steering_update_range(s_adapter * adapter)
++{
++  unsigned int wheel_range = get_wheel_range(adapter);
++  if (wheel_range == 0 || !is_wheel(adapter->ctype))
++  {
++    return 0;
++  }
++  unsigned int range = haptic_core_get_range(adapter->ff_core);
++  if (range == 0 || range == adapter->steering.range)
++  {
++    return 0;
++  }
++  adapter->steering.range = range;
++  ginfo("steering scaled for a %u degrees range requested by the game (wheel base: %u degrees)\n",
++      range, wheel_range);
++  if (range > wheel_range)
++  {
++    ginfo("the game requests more than your wheel base: steering stretched so that full lock is reached (%u -> %u degrees)\n",
++        wheel_range, range);
++  }
++  return 1;
++}
++
++/*
++ * Returns the axis values to send: either the adapter axes, or the scaled copy.
++ */
++static int * steering_scale(s_adapter * adapter, int scaled[AXIS_MAX])
++{
++  unsigned int range = adapter->steering.range;
++  unsigned int wheel_range = get_wheel_range(adapter);
++  /*
++   * The game wants more than the wheel base can turn: no scaling, so full lock of
++   * the wheel base is full lock in the game (stretched, like a fixed range on a Fanatec base).
++   */
++  if (wheel_range == 0 || range == 0 || range >= wheel_range || !is_wheel(adapter->ctype))
++  {
++    return adapter->axis;
++  }
++  memcpy(scaled, adapter->axis, AXIS_MAX * sizeof(*scaled));
++  int max = controller_get_max_signed(adapter->ctype, rel_axis_lstick_x);
++  long long value = (long long) adapter->axis[rel_axis_lstick_x] * wheel_range;
++  // round to nearest
++  value = (value >= 0) ? (value + range / 2) / range : -((-value + range / 2) / range);
++  if (value > max)
++  {
++    value = max;
++  }
++  else if (value < -max)
++  {
++    value = -max;
++  }
++  scaled[rel_axis_lstick_x] = (int) value;
++  return scaled;
++}
++
+ int adapter_send()
+ {
+   int ret = 0;
+@@ -1404,6 +1522,11 @@ int adapter_send()
+       active = 1;
+     }
+ 
++    if (steering_update_range(adapter))
++    {
++      adapter->send_command = 1;
++    }
++
+     if (gimx_params.force_updates || adapter->send_command)
+     {
+       if(adapter->atype == E_ADAPTER_TYPE_REMOTE_GIMX)
+@@ -1441,7 +1564,10 @@ int adapter_send()
+           }
+         }
+ 
+-        unsigned int index = controller_build_report(adapter->ctype, adapter->axis, adapter->report);
++        int scaled_axis[AXIS_MAX];
++        int * axis = steering_scale(adapter, scaled_axis);
++
++        unsigned int index = controller_build_report(adapter->ctype, axis, adapter->report);
+ 
+         s_report_packet* report = adapter->report + index;
+ 
+diff --git a/core/controller.h b/core/controller.h
+index b0db84b..f47bc85 100644
+--- a/core/controller.h
++++ b/core/controller.h
+@@ -73,6 +73,10 @@ typedef struct {
+     unsigned char process_ffb;
+     int haptic_sink_joystick;
+     struct haptic_core * ff_core;
++    struct {
++      unsigned int wheel_range; // steering range of the wheel base (config file), 0 = not set
++      unsigned int range; // last wheel range requested by the target
++    } steering;
+     struct {
+       unsigned int counter;
+       unsigned int timeout;
+@@ -88,6 +92,8 @@ int adapter_send();
+ e_gimx_status adapter_clean();
+ 
+ s_adapter* adapter_get(unsigned char index);
++void adapter_set_wheel_range(int adapter, unsigned int range);
++int adapter_steering_scaling_enabled();
+ int adapter_set_port(unsigned char index, char* portname);
+ 
+ void adapter_set_device(int adapter, e_device_type device_type, int device_id);
+diff --git a/core/gimx.h b/core/gimx.h
+index 4212aee..5461398 100644
+--- a/core/gimx.h
++++ b/core/gimx.h
+@@ -88,6 +88,7 @@ typedef struct
+   int ff_conv;
+   unsigned int inactivity_timeout; // minutes, 0 means not defined
+   int autograb;
++  unsigned int wheel_range; // physical range of the input wheel in degrees, 0 = no steering scaling
+   enum {
+       CLOCK_TIMER,
+       CLOCK_TARGET,
+diff --git a/core/haptic/haptic_core.c b/core/haptic/haptic_core.c
+index 5552300..96f84b4 100644
+--- a/core/haptic/haptic_core.c
++++ b/core/haptic/haptic_core.c
+@@ -24,6 +24,7 @@ struct haptic_core {
+         struct haptic_sink_state * state;
+     } sink;
+     s_haptic_core_tweaks tweaks;
++    unsigned int range; // last wheel range requested by the target, in degrees
+     GLIST_LINK(struct haptic_core);
+ };
+ 
+@@ -105,6 +106,9 @@ void haptic_core_update(struct haptic_core * core) {
+ 
+     s_haptic_core_data data;
+     while (core->source.ptr->get(core->source.state, &data)) {
++        if (data.type == E_DATA_TYPE_RANGE) {
++            core->range = data.range.value;
++        }
+         haptic_tweak_apply(&core->tweaks, &data);
+         core->sink.ptr->process(core->sink.state, &data);
+     }
+@@ -112,6 +116,14 @@ void haptic_core_update(struct haptic_core * core) {
+     core->sink.ptr->update(core->sink.state);
+ }
+ 
++unsigned int haptic_core_get_range(struct haptic_core * core) {
++
++    if (core == NULL) {
++        return 0;
++    }
++    return core->range;
++}
++
+ void haptic_core_set_tweaks(struct haptic_core * core, const s_haptic_core_tweaks * tweaks) {
+ 
+     if (core == NULL) {
+diff --git a/core/haptic/haptic_core.h b/core/haptic/haptic_core.h
+index 0549ff0..6a1e8a7 100644
+--- a/core/haptic/haptic_core.h
++++ b/core/haptic/haptic_core.h
+@@ -89,4 +89,9 @@ void haptic_core_set_tweaks(struct haptic_core * core, const s_haptic_core_tweak
+ void haptic_core_process_report(struct haptic_core * core, size_t size, const unsigned char * data);
+ void haptic_core_update(struct haptic_core * core);
+ 
++/*
++ * Get the last wheel range requested by the target (in degrees), 0 if unknown.
++ */
++unsigned int haptic_core_get_range(struct haptic_core * core);
++
+ #endif /* HAPTIC_CORE_H_ */
+diff --git a/core/haptic/sink/haptic_sink_os.c b/core/haptic/sink/haptic_sink_os.c
+index 52464ee..e14d656 100644
+--- a/core/haptic/sink/haptic_sink_os.c
++++ b/core/haptic/sink/haptic_sink_os.c
+@@ -7,6 +7,7 @@
+ #include <gimxinput/include/ginput.h>
+ #include <haptic/haptic_common.h>
+ #include <haptic/haptic_sink.h>
++#include <controller.h>
+ 
+ struct haptic_sink_state {
+     int joystick;
+@@ -100,7 +101,9 @@ static void haptic_sink_os_process(struct haptic_sink_state * state, const s_hap
+         ret = 1;
+         break;
+     case E_DATA_TYPE_RANGE:
+-        ginfo(_("adjust your wheel range to %u degrees\n"), data->range.value);
++        if (!adapter_steering_scaling_enabled()) {
++            ginfo(_("adjust your wheel range to %u degrees\n"), data->range.value);
++        }
+         break;
+     case E_DATA_TYPE_NONE:
+     case E_DATA_TYPE_RUMBLE:
+diff --git a/core/mainloop.c b/core/mainloop.c
+index a5c3293..94a50c3 100644
+--- a/core/mainloop.c
++++ b/core/mainloop.c
+@@ -13,6 +13,7 @@
+ #include "calibration.h"
+ #include "macros.h"
+ #include <stdio.h>
++#include <time.h>
+ #include <controller.h>
+ #include <connectors/usb_con.h>
+ #include <connectors/report2event/report2event.h>
+@@ -31,12 +32,31 @@
+ static GPERF_INST(mainloop, SAMPLETYPE, NBSAMPLES);
+ 
+ static volatile int done = 0;
++static volatile int done_error = 0;
+ 
+ void set_done()
+ {
+   done = 1;
+ }
+ 
++void set_done_error(const char * reason)
++{
++  if (!done_error)
++  {
++    time_t t = time(NULL);
++    struct tm * lt = localtime(&t);
++    char ts[32] = "";
++    if (lt != NULL)
++    {
++      strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", lt);
++    }
++    fprintf(stderr, "[%s] gimx: connection lost: %s\n", ts, reason);
++    fflush(stderr);
++  }
++  done_error = 1;
++  done = 1;
++}
++
+ int get_done()
+ {
+   return done;
+@@ -103,7 +123,7 @@ e_gimx_status mainloop()
+ 
+     if(adapter_send() < 0)
+     {
+-      done = 1;
++      set_done_error("failed to send data to the adapter");
+     }
+ 
+     if (gimx_params.debug.mainloop) {
+@@ -179,6 +199,11 @@ e_gimx_status mainloop()
+     gtimer_close(timer);
+   }
+ 
++  if (done_error && status == E_GIMX_STATUS_SUCCESS)
++  {
++    status = E_GIMX_STATUS_GENERIC_ERROR;
++  }
++
+   if (gimx_params.debug.mainloop) {
+       GPERF_SAMPLE_PRINT(mainloop, SAMPLEPRINT);
+       GPERF_LOG(mainloop);
+diff --git a/core/mainloop.h b/core/mainloop.h
+index 70751b6..3c51ba7 100644
+--- a/core/mainloop.h
++++ b/core/mainloop.h
+@@ -12,6 +12,12 @@
+ 
+ void set_done();
+ int get_done();
++/*
++ * Stop the main loop because of a connection error (not a user request).
++ * The reason is printed with a timestamp and gimx exits with an error status,
++ * so that a watchdog can restart it.
++ */
++void set_done_error(const char * reason);
+ e_gimx_status mainloop();
+ 
+ #endif /* MAINLOOP_H_ */
+diff --git a/core/xml_defs.h b/core/xml_defs.h
+index f1926b5..40deab3 100644
+--- a/core/xml_defs.h
++++ b/core/xml_defs.h
+@@ -39,6 +39,7 @@
+ #define X_ATTR_DELAY "delay"
+ #define X_ATTR_STEPS "steps"
+ #define X_ATTR_CONTROL "control"
++#define X_ATTR_WHEEL_RANGE "wheel_range"
+ 
+ #define X_ATTR_VALUE_KEYBOARD "keyboard"
+ #define X_ATTR_VALUE_MOUSE "mouse"
+diff --git a/shared/gimxconfigeditor/include/ForceFeedback.h b/shared/gimxconfigeditor/include/ForceFeedback.h
+index a63bc2b..83bfd57 100644
+--- a/shared/gimxconfigeditor/include/ForceFeedback.h
++++ b/shared/gimxconfigeditor/include/ForceFeedback.h
+@@ -30,6 +30,9 @@ class ForceFeedback
+         void setDamperGain(string damperGain) { m_DamperGain = damperGain; }
+         string getSpringGain() const { return m_SpringGain; }
+         void setSpringGain(string springGain) { m_SpringGain = springGain; }
++        // steering range of the wheel base in degrees, empty = steering scaling disabled
++        string getWheelRange() const { return m_WheelRange; }
++        void setWheelRange(string wheelRange) { m_WheelRange = wheelRange; }
+     protected:
+     private:
+         Device m_Joystick;
+@@ -38,6 +41,7 @@ class ForceFeedback
+         string m_ConstantGain;
+         string m_DamperGain;
+         string m_SpringGain;
++        string m_WheelRange;
+ };
+ 
+ #endif // FORCEFEEDBACK_H
+diff --git a/shared/gimxconfigeditor/include/XmlReader.h b/shared/gimxconfigeditor/include/XmlReader.h
+index be6dd36..5a0bd4d 100644
+--- a/shared/gimxconfigeditor/include/XmlReader.h
++++ b/shared/gimxconfigeditor/include/XmlReader.h
+@@ -65,6 +65,7 @@
+ 
+ #define X_NODE_FORCE_FEEDBACK "force_feedback"
+ #define X_NODE_INVERSION "inversion"
++#define X_ATTR_WHEEL_RANGE "wheel_range"
+ #define X_ATTR_ENABLE "enable"
+ #define X_NODE_GAIN "gain"
+ #define X_ATTR_RUMBLE "rumble"
+diff --git a/shared/gimxconfigeditor/src/ForceFeedback.cpp b/shared/gimxconfigeditor/src/ForceFeedback.cpp
+index 214c139..7feea3a 100644
+--- a/shared/gimxconfigeditor/src/ForceFeedback.cpp
++++ b/shared/gimxconfigeditor/src/ForceFeedback.cpp
+@@ -30,7 +30,8 @@ ForceFeedback::ForceFeedback(const ForceFeedback& other):
+     m_RumbleGain(other.m_RumbleGain),
+     m_ConstantGain(other.m_ConstantGain),
+     m_DamperGain(other.m_DamperGain),
+-    m_SpringGain(other.m_SpringGain)
++    m_SpringGain(other.m_SpringGain),
++    m_WheelRange(other.m_WheelRange)
+ {
+     //copy ctor
+ }
+@@ -44,6 +45,7 @@ ForceFeedback& ForceFeedback::operator=(const ForceFeedback& rhs)
+     m_ConstantGain = rhs.m_ConstantGain;
+     m_DamperGain = rhs.m_DamperGain;
+     m_SpringGain = rhs.m_SpringGain;
++    m_WheelRange = rhs.m_WheelRange;
+     return *this;
+ }
+ 
+@@ -54,5 +56,6 @@ bool ForceFeedback::operator==(const ForceFeedback &other) const
+     && m_RumbleGain == other.m_RumbleGain
+     && m_ConstantGain == other.m_ConstantGain
+     && m_DamperGain == other.m_DamperGain
+-    && m_SpringGain == other.m_SpringGain;
++    && m_SpringGain == other.m_SpringGain
++    && m_WheelRange == other.m_WheelRange;
+ }
+diff --git a/shared/gimxconfigeditor/src/XmlReader.cpp b/shared/gimxconfigeditor/src/XmlReader.cpp
+index 274b628..cab6c01 100644
+--- a/shared/gimxconfigeditor/src/XmlReader.cpp
++++ b/shared/gimxconfigeditor/src/XmlReader.cpp
+@@ -709,6 +709,10 @@ void XmlReader::ProcessForceFeedbackElement(xmlNode * a_node)
+ {
+     xmlNode* cur_node = NULL;
+ 
++    char * range = (char*) xmlGetProp(a_node, (xmlChar*) X_ATTR_WHEEL_RANGE);
++    m_TempForceFeedback.setWheelRange(string(range ? range : ""));
++    xmlFree(range);
++
+     for (cur_node = a_node->children; cur_node; cur_node = cur_node->next)
+     {
+         if (cur_node->type == XML_ELEMENT_NODE)
+diff --git a/shared/gimxconfigeditor/src/XmlWritter.cpp b/shared/gimxconfigeditor/src/XmlWritter.cpp
+index 90c464b..95638f9 100644
+--- a/shared/gimxconfigeditor/src/XmlWritter.cpp
++++ b/shared/gimxconfigeditor/src/XmlWritter.cpp
+@@ -190,6 +190,10 @@ void XmlWritter::CreateForceFeedbackNode(xmlNodePtr parent_node)
+     if (!tweaks->GetJoystick()->GetName().empty())
+     {
+         xmlNodePtr node = xmlNewChild(parent_node, NULL, BAD_CAST X_NODE_FORCE_FEEDBACK, NULL);
++        if (!tweaks->getWheelRange().empty())
++        {
++            xmlNewProp(node, BAD_CAST X_ATTR_WHEEL_RANGE, BAD_CAST tweaks->getWheelRange().c_str());
++        }
+         CreateDeviceNode(node, tweaks->GetJoystick());
+         CreateInversionNode(node, tweaks);
+         CreateGainNode(node, tweaks);
+diff --git a/shared/gimxinput/src/sdl/sdlinput.c b/shared/gimxinput/src/sdl/sdlinput.c
+index 23d5090..16a66fb 100644
+--- a/shared/gimxinput/src/sdl/sdlinput.c
++++ b/shared/gimxinput/src/sdl/sdlinput.c
+@@ -4,6 +4,9 @@
+  */
+ 
+ #include <math.h>
++#include <stdarg.h>
++#include <string.h>
++#include <time.h>
+ #include "keycodes.h"
+ 
+ #include <SDL.h>
+@@ -62,7 +65,10 @@ static int mkb_init = 0;
+ 
+ static SDL_Window* window = NULL;
+ 
+-static int sdlInstanceIdToIndex[GE_MAX_DEVICES] = {};
++// SDL instance ids increase each time a device is (re)connected,
++// so this map is larger than the number of devices.
++#define MAX_SDL_INSTANCE_IDS 4096
++static int sdlInstanceIdToIndex[MAX_SDL_INSTANCE_IDS] = {};
+ 
+ static int js_max_index = 0;
+ // Keep tracking of the number of registered joysticks (externally handled) and the
+@@ -74,6 +80,9 @@ static int joysticks_opened = 0;
+ struct joystick_device {
+     int index;
+     char* name; // registered joysticks (externally handled)
++    char* sdl_name; // name of a joystick opened through the SDL (kept while disconnected)
++    int instance_id; // SDL instance id of the opened joystick
++    int disconnected; // the joystick was unplugged and may be reconnected
+     SDL_Joystick* joystick;
+     SDL_GameController* controller;
+     struct {
+@@ -236,6 +245,23 @@ static void open_haptic(struct joystick_device * device, SDL_Joystick* joystick)
+     }
+ }
+ 
++static void log_hotplug(const char * fmt, ...) {
++
++    time_t t = time(NULL);
++    struct tm * lt = localtime(&t);
++    char ts[32] = "";
++    if (lt != NULL) {
++        strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", lt);
++    }
++    fprintf(stderr, "[%s] gimx: ", ts);
++    va_list args;
++    va_start(args, fmt);
++    vfprintf(stderr, fmt, args);
++    va_end(args);
++    fprintf(stderr, "\n");
++    fflush(stderr);
++}
++
+ static int js_open(int joystick_index, SDL_GameController ** controller, SDL_Joystick ** joystick) {
+ 
+     if (SDL_IsGameController(joystick_index)) {
+@@ -276,6 +302,138 @@ static int js_open(int joystick_index, SDL_GameController ** controller, SDL_Joy
+     return instanceId;
+ }
+ 
++/*
++ * Open the SDL joystick at joystick_index and bind it to an existing device slot.
++ * The slot index is kept across reconnections, so that the configuration
++ * (which refers to the slot index) keeps working.
++ */
++static int js_attach(struct joystick_device * device, int joystick_index) {
++
++    SDL_GameController * controller = NULL;
++    SDL_Joystick * joystick = NULL;
++
++    int instanceId = js_open(joystick_index, &controller, &joystick);
++    if (instanceId < 0) {
++        return -1;
++    }
++
++    sdlInstanceIdToIndex[instanceId] = device->index;
++    device->instance_id = instanceId;
++
++    if (device->sdl_name == NULL) {
++        const char * name = controller ? SDL_GameControllerName(controller) : SDL_JoystickName(joystick);
++        device->sdl_name = strdup(name ? name : "");
++    }
++
++    device->usb_ids.vendor = SDL_JoystickGetDeviceVendor(joystick_index);
++    device->usb_ids.product = SDL_JoystickGetDeviceProduct(joystick_index);
++    device->force_feedback.emulate_rumble = GE_HAPTIC_NONE;
++    device->force_feedback.hasSimpleRumble = 0;
++    open_haptic(device, joystick);
++    if (controller != NULL) {
++        device->controller = controller;
++        if (SDL_GameControllerRumble(controller, 0, 0, 0) == 0) {
++            device->force_feedback.effects |= GE_HAPTIC_RUMBLE;
++            device->force_feedback.hasSimpleRumble = 1;
++        }
++    } else {
++        device->joystick = joystick;
++        // query hat info to convert hats to standard buttons
++        device->hat_info.joystickHatButtonBaseIndex = SDL_JoystickNumButtons(joystick);
++        device->hat_info.joystickNbHat = SDL_JoystickNumHats(joystick);
++        if (device->hat_info.joystickNbHat > 0) {
++            device->hat_info.joystickHat = calloc(device->hat_info.joystickNbHat, sizeof(unsigned char));
++            if (device->hat_info.joystickHat == NULL) {
++                PRINT_ERROR_ALLOC_FAILED("calloc");
++                device->hat_info.joystickNbHat = 0;
++            }
++        }
++    }
++
++    device->disconnected = 0;
++
++    return 0;
++}
++
++/*
++ * Close the SDL joystick of a device slot, but keep the slot so that it can be reattached.
++ */
++static void js_detach(struct joystick_device * device) {
++
++    if (device->force_feedback.haptic) {
++        SDL_HapticClose(device->force_feedback.haptic);
++        device->force_feedback.haptic = NULL;
++    }
++    if (device->controller) {
++        SDL_GameControllerClose(device->controller);
++        device->controller = NULL;
++    } else if (device->joystick) {
++        SDL_JoystickClose(device->joystick);
++        device->joystick = NULL;
++    }
++    free(device->hat_info.joystickHat);
++    device->hat_info.joystickHat = NULL;
++    device->hat_info.joystickNbHat = 0;
++
++    device->disconnected = 1;
++}
++
++static void js_device_removed(int instance_id) {
++
++    int i;
++    for (i = 0; i < js_max_index; ++i) {
++        struct joystick_device * device = indexToJoystick[i];
++        if (device == NULL || device->name != NULL || device->disconnected) {
++            continue;
++        }
++        if (device->instance_id == instance_id) {
++            js_detach(device);
++            log_hotplug("joystick %d (%s) disconnected, waiting for it to come back...",
++                    device->index, device->sdl_name ? device->sdl_name : "?");
++            return;
++        }
++    }
++}
++
++static void js_device_added(int joystick_index) {
++
++    // Ignore the devices that are already opened (SDL reports the initial devices as added).
++    SDL_JoystickID instance_id = SDL_JoystickGetDeviceInstanceID(joystick_index);
++    int i;
++    for (i = 0; i < js_max_index; ++i) {
++        struct joystick_device * device = indexToJoystick[i];
++        if (device != NULL && device->name == NULL && !device->disconnected && device->instance_id == instance_id) {
++            return;
++        }
++    }
++
++    const char * name = SDL_IsGameController(joystick_index) ?
++            SDL_GameControllerNameForIndex(joystick_index) : SDL_JoystickNameForIndex(joystick_index);
++    unsigned short vendor = SDL_JoystickGetDeviceVendor(joystick_index);
++    unsigned short product = SDL_JoystickGetDeviceProduct(joystick_index);
++
++    for (i = 0; i < js_max_index; ++i) {
++        struct joystick_device * device = indexToJoystick[i];
++        if (device == NULL || device->name != NULL || !device->disconnected) {
++            continue;
++        }
++        if (device->usb_ids.vendor != vendor || device->usb_ids.product != product) {
++            continue;
++        }
++        if (name != NULL && device->sdl_name != NULL && strcmp(name, device->sdl_name)) {
++            continue;
++        }
++        if (js_attach(device, joystick_index) == 0) {
++            log_hotplug("joystick %d (%s) reconnected%s", device->index, device->sdl_name ? device->sdl_name : "?",
++                    device->force_feedback.haptic ? ", force feedback restored" : "");
++        } else {
++            log_hotplug("joystick %d (%s) is back but could not be reopened", device->index,
++                    device->sdl_name ? device->sdl_name : "?");
++        }
++        return;
++    }
++}
++
+ static int sdlinput_js_init(const GPOLL_INTERFACE * poll_interface __attribute__((unused)), int (*callback)(GE_Event*)) {
+ 
+     int i;
+@@ -309,48 +467,26 @@ static int sdlinput_js_init(const GPOLL_INTERFACE * poll_interface __attribute__
+ 
+     for (i = 0; i < SDL_NumJoysticks(); ++i) {
+ 
++        if (js_max_index >= GE_MAX_DEVICES) {
++            break;
++        }
++
+         struct joystick_device * device = calloc(1, sizeof(*device));
+         if (device == NULL) {
+             PRINT_ERROR_ALLOC_FAILED("calloc");
+             continue;
+         }
+ 
+-        SDL_GameController * controller = NULL;
+-        SDL_Joystick * joystick = NULL;
++        device->index = js_max_index;
+ 
+-        int instanceId = js_open(i, &controller, &joystick);
+-        if (instanceId < 0) {
++        if (js_attach(device, i) < 0) {
+             free(device);
+             continue;
+         }
+ 
+-        device->index = js_max_index;
+         indexToJoystick[js_max_index] = device;
+-        sdlInstanceIdToIndex[instanceId] = js_max_index;
+         ++js_max_index;
+ 
+-        device->usb_ids.vendor = SDL_JoystickGetDeviceVendor(i);
+-        device->usb_ids.product = SDL_JoystickGetDeviceProduct(i);
+-        open_haptic(device, joystick);
+-        if (controller != NULL) {
+-            device->controller = controller;
+-            if (SDL_GameControllerRumble(controller, 0, 0, 0) == 0) {
+-                device->force_feedback.effects |= GE_HAPTIC_RUMBLE;
+-                device->force_feedback.hasSimpleRumble = 1;
+-            }
+-        } else {
+-            device->joystick = joystick;
+-            // query hat info to convert hats to standard buttons
+-            device->hat_info.joystickHatButtonBaseIndex = SDL_JoystickNumButtons(joystick);
+-            device->hat_info.joystickNbHat = SDL_JoystickNumHats(joystick);
+-            if (device->hat_info.joystickNbHat > 0) {
+-                device->hat_info.joystickHat = calloc(device->hat_info.joystickNbHat, sizeof(unsigned char));
+-                if (device->hat_info.joystickHat == NULL) {
+-                    PRINT_ERROR_ALLOC_FAILED("calloc");
+-                }
+-            }
+-        }
+-
+         GLIST_ADD(sdl_devices, device);
+     }
+ 
+@@ -448,6 +584,9 @@ static const char* sdlinput_js_name(int id) {
+     if (device->name) {
+         return device->name;
+     }
++    if (device->sdl_name) {
++        return device->sdl_name;
++    }
+     if (device->controller) {
+         return SDL_GameControllerName(device->controller);
+     }
+@@ -485,15 +624,8 @@ static int js_close_internal(void * user) {
+         free(device->name);
+         --joysticks_registered;
+     } else {
+-        if (device->force_feedback.haptic) {
+-            SDL_HapticClose(device->force_feedback.haptic);
+-        }
+-        if (device->controller) {
+-            SDL_GameControllerClose(device->controller);
+-        } else if (device->joystick) {
+-            SDL_JoystickClose(device->joystick);
+-            free(device->hat_info.joystickHat);
+-        }
++        js_detach(device);
++        free(device->sdl_name);
+     }
+ 
+     indexToJoystick[device->index] = NULL;
+@@ -650,7 +782,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+         break;
+     case SDL_JOYBUTTONDOWN:
+         index = sdlInstanceIdToIndex[se->jbutton.which];
+-        if (indexToJoystick[index]->joystick == NULL) {
++        if (indexToJoystick[index] == NULL || indexToJoystick[index]->joystick == NULL) {
+             return 0;
+         }
+         ge->type = GE_JOYBUTTONDOWN;
+@@ -659,7 +791,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+         break;
+     case SDL_JOYBUTTONUP:
+         index = sdlInstanceIdToIndex[se->jbutton.which];
+-        if (indexToJoystick[index]->joystick == NULL) {
++        if (indexToJoystick[index] == NULL || indexToJoystick[index]->joystick == NULL) {
+             return 0;
+         }
+         ge->type = GE_JOYBUTTONUP;
+@@ -667,11 +799,19 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+         ge->jbutton.button = se->jbutton.button;
+         break;
+     case SDL_CONTROLLERBUTTONDOWN:
++        if (indexToJoystick[sdlInstanceIdToIndex[se->cbutton.which]] == NULL
++                || indexToJoystick[sdlInstanceIdToIndex[se->cbutton.which]]->controller == NULL) {
++            return 0;
++        }
+         ge->type = GE_JOYBUTTONDOWN;
+         ge->jbutton.which = sdlInstanceIdToIndex[se->cbutton.which];
+         ge->jbutton.button = se->cbutton.button;
+         break;
+     case SDL_CONTROLLERBUTTONUP:
++        if (indexToJoystick[sdlInstanceIdToIndex[se->cbutton.which]] == NULL
++                || indexToJoystick[sdlInstanceIdToIndex[se->cbutton.which]]->controller == NULL) {
++            return 0;
++        }
+         ge->type = GE_JOYBUTTONUP;
+         ge->jbutton.which = sdlInstanceIdToIndex[se->cbutton.which];
+         ge->jbutton.button = se->cbutton.button;
+@@ -684,7 +824,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+         break;
+     case SDL_JOYAXISMOTION:
+         index = sdlInstanceIdToIndex[se->jaxis.which];
+-        if (indexToJoystick[index]->joystick == NULL) {
++        if (indexToJoystick[index] == NULL || indexToJoystick[index]->joystick == NULL) {
+             return 0;
+         }
+         ge->type = GE_JOYAXISMOTION;
+@@ -693,6 +833,10 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+         ge->jaxis.value = se->jaxis.value;
+         break;
+     case SDL_CONTROLLERAXISMOTION:
++        if (indexToJoystick[sdlInstanceIdToIndex[se->caxis.which]] == NULL
++                || indexToJoystick[sdlInstanceIdToIndex[se->caxis.which]]->controller == NULL) {
++            return 0;
++        }
+         ge->type = GE_JOYAXISMOTION;
+         ge->jaxis.which = sdlInstanceIdToIndex[se->caxis.which];
+         ge->jaxis.axis = se->caxis.axis;
+@@ -700,7 +844,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+         break;
+     case SDL_JOYHATMOTION:
+         index = sdlInstanceIdToIndex[se->jhat.which];
+-        if (indexToJoystick[index]->joystick == NULL) {
++        if (indexToJoystick[index] == NULL || indexToJoystick[index]->joystick == NULL) {
+             return 0;
+         }
+         ge->type = GE_JOYHATMOTION;
+@@ -839,6 +983,14 @@ static int sdl_peep_events(GE_Event* events, int size) {
+ 
+     j = 0;
+     for (i = 0; i < nb && j < size; ++i) {
++        if (sdl_events[i].type == SDL_JOYDEVICEREMOVED) {
++            js_device_removed(sdl_events[i].jdevice.which);
++            continue;
++        }
++        if (sdl_events[i].type == SDL_JOYDEVICEADDED) {
++            js_device_added(sdl_events[i].jdevice.which);
++            continue;
++        }
+         j += convert_s2g(sdl_events + i, events + j, size - j);
+     }
+ 
+@@ -860,6 +1012,9 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
+         return -1;
+     }
+     struct joystick_device * joystick = indexToJoystick[event->which];
++    if (joystick->disconnected) {
++        return 0;
++    }
+     if (joystick->controller == NULL && joystick->joystick == NULL) {
+         if (joystick->force_feedback.haptic_cb != NULL) {
+             return joystick->force_feedback.haptic_cb(event);
+@@ -967,7 +1122,7 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
+     default:
+         break;
+     }
+-    if (effect_id != -1) {
++    if (effect_id != -1 && joystick->force_feedback.haptic != NULL) {
+         if (SDL_HapticUpdateEffect(joystick->force_feedback.haptic, effect_id, &effect)) {
+             PRINT_ERROR_SDL("SDL_HapticUpdateEffect");
+             return -1;
