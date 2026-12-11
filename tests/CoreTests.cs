@@ -143,6 +143,9 @@ static class CoreTests
         T.Check(s.Kind == LineKind.Status && s.Axes["wheel"] == -1234 && s.Axes["gas"] == 200 && s.Axes["cross"] == 255, "parses status line");
         s = GimxOutput.Parse("0 1234.567890", now);
         T.Check(s.Kind == LineKind.Status && s.Axes.Count == 0, "parses idle status line");
+        var re = GimxOutput.Parse("Warning: the console initialised the wheel again (#1 since start), as after a reconnect of the wheel adapter (Brook)", now);
+        T.Check(re.Kind == LineKind.Warning, "console re-init: shown as a warning");
+        T.Check(GimxOutput.Parse("the console initialised the wheel", now).Kind == LineKind.Info, "console init at start: info");
         s = GimxOutput.Parse("< CONSTANT, level: -5000", now);
         T.Check(s.Kind == LineKind.ForceFeedback && s.ConstantForce == -5000, "parses constant force");
         s = GimxOutput.Parse("adjust your wheel range to 599 degrees", now);

@@ -1,7 +1,7 @@
 /*
  Copyright (c) 2017 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
- Modified for GIMX Cockpit (2026-12-10): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
+ Modified for GIMX Cockpit (2026-12-11): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #include <controller.h>
@@ -147,6 +147,41 @@ void adapter_set_axis(unsigned char adapter, int axis, int value)
   {
     adapters[adapter].axis[axis] = value;
   }
+}
+
+/*
+ * --status: print the state at most every STATUS_MIN_INTERVAL. Changes in between are not lost:
+ * the next line shows the latest state. Printing every refresh period (250 lines per second)
+ * costs CPU in GIMX and in the program reading the output, and can stall the main loop
+ * when that program is slow to read.
+ */
+#define STATUS_MIN_INTERVAL (GTIME_RESOLUTION / 30)
+
+static struct {
+  int pending;   // a change that is not printed yet
+  gtime last;    // time of the last printed line
+} status_output[MAX_CONTROLLERS];
+
+static void adapter_dump_state(int adapter);
+
+static void adapter_status_update(int adapter, int changed)
+{
+  if (changed)
+  {
+    status_output[adapter].pending = 1;
+  }
+  if (!status_output[adapter].pending)
+  {
+    return;
+  }
+  gtime now = gtime_gettime();
+  if (status_output[adapter].last != 0 && now - status_output[adapter].last < STATUS_MIN_INTERVAL)
+  {
+    return;
+  }
+  adapter_dump_state(adapter);
+  status_output[adapter].last = now;
+  status_output[adapter].pending = 0;
 }
 
 static void adapter_dump_state(int adapter)
@@ -1623,10 +1658,7 @@ int adapter_send()
 
       if(gimx_params.status)
       {
-        if (adapter->send_command)
-        {
-          adapter_dump_state(i);
-        }
+        adapter_status_update(i, adapter->send_command);
       }
       else if(gimx_params.curses)
       {

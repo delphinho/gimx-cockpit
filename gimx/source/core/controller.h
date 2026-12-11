@@ -1,7 +1,7 @@
 /*
  Copyright (c) 2017 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
- Modified for GIMX Cockpit (2026-12-10): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
+ Modified for GIMX Cockpit (2026-12-11): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #ifndef CONTROLLER_H_
@@ -78,10 +78,6 @@ typedef struct {
       unsigned int wheel_range; // steering range of the wheel base (config file), 0 = not set
       unsigned int range; // last wheel range requested by the target
     } steering;
-    struct {
-      int state; // see e_ps_login in controller.c
-      unsigned int elapsed; // microseconds in the current state
-    } ps_login;
     struct {
       unsigned int counter;
       unsigned int timeout;

@@ -105,10 +105,52 @@ index 451fc48..d2a0ce2 100644
  
    return ret;
 diff --git a/core/controller.c b/core/controller.c
-index d2f4843..58310e7 100644
+index b0a39fa..b02701b 100644
 --- a/core/controller.c
 +++ b/core/controller.c
-@@ -575,7 +575,7 @@ static int adapter_serial_read_cb(void * user, const void * buf, int status) {
+@@ -148,6 +148,41 @@ void adapter_set_axis(unsigned char adapter, int axis, int value)
+   }
+ }
+ 
++/*
++ * --status: print the state at most every STATUS_MIN_INTERVAL. Changes in between are not lost:
++ * the next line shows the latest state. Printing every refresh period (250 lines per second)
++ * costs CPU in GIMX and in the program reading the output, and can stall the main loop
++ * when that program is slow to read.
++ */
++#define STATUS_MIN_INTERVAL (GTIME_RESOLUTION / 30)
++
++static struct {
++  int pending;   // a change that is not printed yet
++  gtime last;    // time of the last printed line
++} status_output[MAX_CONTROLLERS];
++
++static void adapter_dump_state(int adapter);
++
++static void adapter_status_update(int adapter, int changed)
++{
++  if (changed)
++  {
++    status_output[adapter].pending = 1;
++  }
++  if (!status_output[adapter].pending)
++  {
++    return;
++  }
++  gtime now = gtime_gettime();
++  if (status_output[adapter].last != 0 && now - status_output[adapter].last < STATUS_MIN_INTERVAL)
++  {
++    return;
++  }
++  adapter_dump_state(adapter);
++  status_output[adapter].last = now;
++  status_output[adapter].pending = 0;
++}
++
+ static void adapter_dump_state(int adapter)
+ {
+   int i;
+@@ -574,7 +609,7 @@ static int adapter_serial_read_cb(void * user, const void * buf, int status) {
  
    if (status < 0) {
      // reading with no timeout
@@ -117,7 +159,7 @@ index d2f4843..58310e7 100644
      return -1;
    }
  
-@@ -623,7 +623,7 @@ static int adapter_serial_read_cb(void * user, const void * buf, int status) {
+@@ -622,7 +657,7 @@ static int adapter_serial_read_cb(void * user, const void * buf, int status) {
    }
    if (ret < 0)
    {
@@ -126,7 +168,7 @@ index d2f4843..58310e7 100644
    }
    return ret;
  }
-@@ -635,7 +635,7 @@ static int adapter_serial_write_cb(void * user __attribute__((unused)), int tran
+@@ -634,7 +669,7 @@ static int adapter_serial_write_cb(void * user __attribute__((unused)), int tran
  
  static int adapter_serial_close_cb(void * user __attribute__((unused)))
  {
@@ -135,7 +177,7 @@ index d2f4843..58310e7 100644
    return 0;
  }
  
-@@ -1370,6 +1370,124 @@ int adapter_start()
+@@ -1358,6 +1393,124 @@ int adapter_start()
    return ret;
  }
  
@@ -260,7 +302,7 @@ index d2f4843..58310e7 100644
  int adapter_send()
  {
    int ret = 0;
-@@ -1404,6 +1522,11 @@ int adapter_send()
+@@ -1392,6 +1545,11 @@ int adapter_send()
        active = 1;
      }
  
@@ -272,7 +314,7 @@ index d2f4843..58310e7 100644
      if (gimx_params.force_updates || adapter->send_command)
      {
        if(adapter->atype == E_ADAPTER_TYPE_REMOTE_GIMX)
-@@ -1441,7 +1564,10 @@ int adapter_send()
+@@ -1429,7 +1587,10 @@ int adapter_send()
            }
          }
  
@@ -284,6 +326,18 @@ index d2f4843..58310e7 100644
  
          s_report_packet* report = adapter->report + index;
  
+@@ -1496,10 +1657,7 @@ int adapter_send()
+ 
+       if(gimx_params.status)
+       {
+-        if (adapter->send_command)
+-        {
+-          adapter_dump_state(i);
+-        }
++        adapter_status_update(i, adapter->send_command);
+       }
+       else if(gimx_params.curses)
+       {
 diff --git a/core/controller.h b/core/controller.h
 index b0db84b..f47bc85 100644
 --- a/core/controller.h
@@ -320,6 +374,18 @@ index 4212aee..5461398 100644
    enum {
        CLOCK_TIMER,
        CLOCK_TARGET,
+diff --git a/core/haptic/common/ff_lg.h b/core/haptic/common/ff_lg.h
+index 38fd16b..7b8e0e7 100644
+--- a/core/haptic/common/ff_lg.h
++++ b/core/haptic/common/ff_lg.h
+@@ -81,6 +81,7 @@
+ #define FF_LG_EXT_CMD_CHANGE_MODE_G25_NO_DETACH 0x11
+ #define FF_LG_EXT_CMD_SET_RPM_LEDS              0x12
+ #define FF_LG_EXT_CMD_CHANGE_WHEEL_RANGE        0x81
++#define FF_LG_EXT_CMD_INIT_04                   0x04 // sent with the wheel initialisation (meaning not documented)
+ 
+ #define FF_LG_FTYPE_CONSTANT                           0x00
+ #define FF_LG_FTYPE_SPRING                             0x01
 diff --git a/core/haptic/haptic_core.c b/core/haptic/haptic_core.c
 index 5552300..96f84b4 100644
 --- a/core/haptic/haptic_core.c
@@ -394,6 +460,46 @@ index 52464ee..e14d656 100644
          break;
      case E_DATA_TYPE_NONE:
      case E_DATA_TYPE_RUMBLE:
+diff --git a/core/haptic/source/haptic_source_lg.c b/core/haptic/source/haptic_source_lg.c
+index 12dd7fe..ab2fbb5 100644
+--- a/core/haptic/source/haptic_source_lg.c
++++ b/core/haptic/source/haptic_source_lg.c
+@@ -10,6 +10,7 @@
+ #include <haptic/common/ff_lg.h>
+ #include <haptic/haptic_common.h>
+ #include <haptic/haptic_source.h>
++#include <gimxtime/include/gtime.h>
+ 
+ #define FIFO_SIZE 16
+ 
+@@ -189,6 +190,27 @@ static void haptic_source_lg_process(struct haptic_source_state * state, size_t
+     }
+     else {
+ 
++        /*
++         * Extended command 0x04 is part of the sequence a console (or a wheel adapter such as a Brook)
++         * sends when it initialises the wheel: stop all forces, centering spring, 0x04, wheel range.
++         * Seeing it again while running means the console side restarted the connection.
++         */
++        if (data[1] == FF_LG_EXT_CMD_INIT_04) {
++            static unsigned int count = 0;
++            static gtime last = 0;
++            gtime now = gtime_gettime();
++            if (last == 0 || now - last > 5 * GTIME_RESOLUTION) {
++                ++count;
++                if (count == 1) {
++                    ginfo("the console initialised the wheel\n");
++                } else {
++                    gwarn("the console initialised the wheel again (#%u since start),"
++                          " as after a reconnect of the wheel adapter (Brook)\n", count - 1);
++                }
++            }
++            last = now;
++        }
++
+         unsigned short range = 0;
+         switch(data[1]) {
+         case FF_LG_EXT_CMD_WHEEL_RANGE_200_DEGREES:
 diff --git a/core/mainloop.c b/core/mainloop.c
 index a5c3293..94a50c3 100644
 --- a/core/mainloop.c
@@ -511,7 +617,7 @@ index a63bc2b..83bfd57 100644
  
  #endif // FORCEFEEDBACK_H
 diff --git a/shared/gimxconfigeditor/include/XmlReader.h b/shared/gimxconfigeditor/include/XmlReader.h
-index be6dd36..5a0bd4d 100644
+index 915ea82..dd4c968 100644
 --- a/shared/gimxconfigeditor/include/XmlReader.h
 +++ b/shared/gimxconfigeditor/include/XmlReader.h
 @@ -65,6 +65,7 @@
@@ -553,10 +659,10 @@ index 214c139..7feea3a 100644
 +    && m_WheelRange == other.m_WheelRange;
  }
 diff --git a/shared/gimxconfigeditor/src/XmlReader.cpp b/shared/gimxconfigeditor/src/XmlReader.cpp
-index 274b628..cab6c01 100644
+index 64e30a8..7843c07 100644
 --- a/shared/gimxconfigeditor/src/XmlReader.cpp
 +++ b/shared/gimxconfigeditor/src/XmlReader.cpp
-@@ -709,6 +709,10 @@ void XmlReader::ProcessForceFeedbackElement(xmlNode * a_node)
+@@ -716,6 +716,10 @@ void XmlReader::ProcessForceFeedbackElement(xmlNode * a_node)
  {
      xmlNode* cur_node = NULL;
  
@@ -568,10 +674,10 @@ index 274b628..cab6c01 100644
      {
          if (cur_node->type == XML_ELEMENT_NODE)
 diff --git a/shared/gimxconfigeditor/src/XmlWritter.cpp b/shared/gimxconfigeditor/src/XmlWritter.cpp
-index 90c464b..95638f9 100644
+index 899f1b1..d57c29e 100644
 --- a/shared/gimxconfigeditor/src/XmlWritter.cpp
 +++ b/shared/gimxconfigeditor/src/XmlWritter.cpp
-@@ -190,6 +190,10 @@ void XmlWritter::CreateForceFeedbackNode(xmlNodePtr parent_node)
+@@ -193,6 +193,10 @@ void XmlWritter::CreateForceFeedbackNode(xmlNodePtr parent_node)
      if (!tweaks->GetJoystick()->GetName().empty())
      {
          xmlNodePtr node = xmlNewChild(parent_node, NULL, BAD_CAST X_NODE_FORCE_FEEDBACK, NULL);
@@ -965,3 +1071,50 @@ index 23d5090..16a66fb 100644
          if (SDL_HapticUpdateEffect(joystick->force_feedback.haptic, effect_id, &effect)) {
              PRINT_ERROR_SDL("SDL_HapticUpdateEffect");
              return -1;
+diff --git a/shared/gimxserial/src/windows/gserial.c b/shared/gimxserial/src/windows/gserial.c
+index 5218eb6..60ee539 100644
+--- a/shared/gimxserial/src/windows/gserial.c
++++ b/shared/gimxserial/src/windows/gserial.c
+@@ -62,11 +62,42 @@ static int set_serial_params(struct gserial_device * device, unsigned int baudra
+     newSerialParams.ByteSize = 8;
+     newSerialParams.StopBits = ONESTOPBIT;
+     newSerialParams.Parity = NOPARITY;
++    /*
++     * Don't inherit settings that another program may have left on the port:
++     * no flow control, no character replacement, and no "abort on error" (with it, a single
++     * transmission error stops all reads and writes until ClearCommError() is called).
++     * DTR and RTS keep their current level, as some adapters react to a change.
++     */
++    newSerialParams.fBinary = TRUE;
++    newSerialParams.fParity = FALSE;
++    newSerialParams.fOutxCtsFlow = FALSE;
++    newSerialParams.fOutxDsrFlow = FALSE;
++    newSerialParams.fDsrSensitivity = FALSE;
++    newSerialParams.fTXContinueOnXoff = TRUE;
++    newSerialParams.fOutX = FALSE;
++    newSerialParams.fInX = FALSE;
++    newSerialParams.fErrorChar = FALSE;
++    newSerialParams.fNull = FALSE;
++    newSerialParams.fAbortOnError = FALSE;
++    if (newSerialParams.fDtrControl == DTR_CONTROL_HANDSHAKE) {
++        newSerialParams.fDtrControl = DTR_CONTROL_ENABLE;
++    }
++    if (newSerialParams.fRtsControl == RTS_CONTROL_HANDSHAKE || newSerialParams.fRtsControl == RTS_CONTROL_TOGGLE) {
++        newSerialParams.fRtsControl = RTS_CONTROL_ENABLE;
++    }
+     if (SetCommState(handle, &newSerialParams) == 0) {
+         PRINT_ERROR_GETLASTERROR("SetCommState");
++        SetCommTimeouts(handle, &params->prevTimeouts);
+         free(params);
+         return -1;
+     }
++    /*
++     * clear a pending error state and drop bytes left over from a previous session,
++     * so that the packet stream starts at a packet boundary
++     */
++    DWORD errors = 0;
++    ClearCommError(handle, &errors, NULL);
++    PurgeComm(handle, PURGE_RXCLEAR | PURGE_TXCLEAR);
+     async_set_private((struct async_device *) device, params);
+     return 0;
+ }

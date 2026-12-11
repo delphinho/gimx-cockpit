@@ -1,6 +1,7 @@
 /*
  Copyright (c) 2016 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
+ Modified for GIMX Cockpit (2026-12-11): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #ifndef FF_LG_H_
@@ -81,6 +82,7 @@
 #define FF_LG_EXT_CMD_CHANGE_MODE_G25_NO_DETACH 0x11
 #define FF_LG_EXT_CMD_SET_RPM_LEDS              0x12
 #define FF_LG_EXT_CMD_CHANGE_WHEEL_RANGE        0x81
+#define FF_LG_EXT_CMD_INIT_04                   0x04 // sent with the wheel initialisation (meaning not documented)
 
 #define FF_LG_FTYPE_CONSTANT                           0x00
 #define FF_LG_FTYPE_SPRING                             0x01

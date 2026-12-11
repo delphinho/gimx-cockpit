@@ -51,9 +51,14 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (details and source in [`g
 - **Steering range scaling:** enter the range of your wheel base in the profile (*Wheel base range*).
   Up to that range the car steers 1:1 with your wheel; if a car needs more, the steering is stretched
   so you still reach full lock.
+- **Safer adapter connection:** the COM port is set up completely instead of inheriting settings
+  that can make a single transmission error stop the connection.
+- **Lighter status output:** at most 30 status lines per second instead of up to 250.
+- **Reconnects in the log:** when the console or the Brook re-initialises the wheel while GIMX runs,
+  the log says so, with a counter.
 
 You can also use GIMX Cockpit with an original GIMX installation (choose its `gimx.exe` under *Settings*);
-these three features are then not available.
+these features are then not available.
 
 ## Requirements
 

@@ -1,6 +1,7 @@
 /*
  Copyright (c) 2016 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
+ Modified for GIMX Cockpit (2026-12-11): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #include <stdio.h>
@@ -10,6 +11,7 @@
 #include <haptic/common/ff_lg.h>
 #include <haptic/haptic_common.h>
 #include <haptic/haptic_source.h>
+#include <gimxtime/include/gtime.h>
 
 #define FIFO_SIZE 16
 
@@ -188,6 +190,27 @@ static void haptic_source_lg_process(struct haptic_source_state * state, size_t 
         }
     }
     else {
+
+        /*
+         * Extended command 0x04 is part of the sequence a console (or a wheel adapter such as a Brook)
+         * sends when it initialises the wheel: stop all forces, centering spring, 0x04, wheel range.
+         * Seeing it again while running means the console side restarted the connection.
+         */
+        if (data[1] == FF_LG_EXT_CMD_INIT_04) {
+            static unsigned int count = 0;
+            static gtime last = 0;
+            gtime now = gtime_gettime();
+            if (last == 0 || now - last > 5 * GTIME_RESOLUTION) {
+                ++count;
+                if (count == 1) {
+                    ginfo("the console initialised the wheel\n");
+                } else {
+                    gwarn("the console initialised the wheel again (#%u since start),"
+                          " as after a reconnect of the wheel adapter (Brook)\n", count - 1);
+                }
+            }
+            last = now;
+        }
 
         unsigned short range = 0;
         switch(data[1]) {

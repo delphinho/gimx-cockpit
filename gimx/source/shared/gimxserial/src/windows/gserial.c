@@ -1,6 +1,7 @@
 /*
  Copyright (c) 2016 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
+ Modified for GIMX Cockpit (2026-12-11): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #include <gserial.h>
@@ -62,11 +63,42 @@ static int set_serial_params(struct gserial_device * device, unsigned int baudra
     newSerialParams.ByteSize = 8;
     newSerialParams.StopBits = ONESTOPBIT;
     newSerialParams.Parity = NOPARITY;
+    /*
+     * Don't inherit settings that another program may have left on the port:
+     * no flow control, no character replacement, and no "abort on error" (with it, a single
+     * transmission error stops all reads and writes until ClearCommError() is called).
+     * DTR and RTS keep their current level, as some adapters react to a change.
+     */
+    newSerialParams.fBinary = TRUE;
+    newSerialParams.fParity = FALSE;
+    newSerialParams.fOutxCtsFlow = FALSE;
+    newSerialParams.fOutxDsrFlow = FALSE;
+    newSerialParams.fDsrSensitivity = FALSE;
+    newSerialParams.fTXContinueOnXoff = TRUE;
+    newSerialParams.fOutX = FALSE;
+    newSerialParams.fInX = FALSE;
+    newSerialParams.fErrorChar = FALSE;
+    newSerialParams.fNull = FALSE;
+    newSerialParams.fAbortOnError = FALSE;
+    if (newSerialParams.fDtrControl == DTR_CONTROL_HANDSHAKE) {
+        newSerialParams.fDtrControl = DTR_CONTROL_ENABLE;
+    }
+    if (newSerialParams.fRtsControl == RTS_CONTROL_HANDSHAKE || newSerialParams.fRtsControl == RTS_CONTROL_TOGGLE) {
+        newSerialParams.fRtsControl = RTS_CONTROL_ENABLE;
+    }
     if (SetCommState(handle, &newSerialParams) == 0) {
         PRINT_ERROR_GETLASTERROR("SetCommState");
+        SetCommTimeouts(handle, &params->prevTimeouts);
         free(params);
         return -1;
     }
+    /*
+     * clear a pending error state and drop bytes left over from a previous session,
+     * so that the packet stream starts at a packet boundary
+     */
+    DWORD errors = 0;
+    ClearCommError(handle, &errors, NULL);
+    PurgeComm(handle, PURGE_RXCLEAR | PURGE_TXCLEAR);
     async_set_private((struct async_device *) device, params);
     return 0;
 }

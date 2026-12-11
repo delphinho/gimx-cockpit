@@ -8,7 +8,7 @@ using GimxCockpit.Core;
 using GimxCockpit.UI;
 
 [assembly: System.Reflection.AssemblyTitle("GIMX Cockpit")]
-[assembly: System.Reflection.AssemblyVersion("1.4.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 
 namespace GimxCockpit
 {
