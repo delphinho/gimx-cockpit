@@ -6,8 +6,8 @@ as required by the GPL-3.0:
 
 | Path | What it is |
 |------|------------|
-| `gimx-cockpit.patch` | All changes, as a patch against the GIMX tag `v8.0` (it also applies to the current GIMX master) |
-| `source/` | The complete GIMX 8.0 source with the patch applied. Changed files carry a "Modified for GIMX Cockpit" note in their header |
+| `gimx-cockpit.patch` | All changes, as a patch against the GIMX tag `v8.0` |
+| `source/` | The complete GIMX 8.0 source with the patch applied. Changed files carry a "Modified for GIMX Cockpit" note in their header, new files a "Written for GIMX Cockpit" note |
 
 GIMX is written by Mathieu Laurendeau and licensed under the GPL-3.0. This is an unofficial
 modification, not supported by the GIMX author.
@@ -55,6 +55,28 @@ When the console, or a wheel adapter such as a Brook, initialises the emulated L
 a fixed sequence (stop all forces, centering spring, extended command 0x04, wheel range). GIMX now logs
 *"the console initialised the wheel"*, and a warning with a counter when it happens again while
 running, which is what a reconnect of the wheel adapter looks like. Repeats within 5 seconds count once.
+
+**Telemetry effects (`core/tele_fx.c`, `core/tele_fx.h`, `core/haptic/sink/haptic_sink_os.c`)**
+GIMX Cockpit can read the telemetry that Gran Turismo 7 sends over the network and add extra effects
+to the steering force: engine vibration, rev limiter, wheelspin, lock-up, kerbs/bumps and gear shifts.
+GIMX Cockpit works out how strong each effect should be and sends the values to `127.0.0.1:29810`
+(UDP, about 100 packets per second, a fixed 36-byte layout described in `tele_fx.c`). The new
+`tele_fx` module receives them and the OS haptic sink (the one GIMX uses for wheels it has no
+special driver for, such as a Simucube) mixes them into the force GT7 sends:
+
+- the engine vibration plays as a hardware **sine** effect on the wheel, so it is smooth even though
+  GIMX only updates the force about 89 times per second;
+- the short effects (rev limiter, wheelspin, lock-up, kerb/bump, shift) are added to the constant force;
+- the added force is capped at 5000 of 32767, fades in and out over 0.2 s, and fades out by itself
+  if no packet arrives for 250 ms (for example when GIMX Cockpit is closed or the effects are switched off);
+- with no effect active, the sink behaves exactly as before.
+
+Nothing is sent to the console: the effects only reach your own wheel.
+
+**Smooth sine effect (`shared/gimxinput/src/sdl/sdlinput.c`)**
+A periodic (sine) effect used to be started again on every update, which resets its phase and turns the
+waveform into a rough buzz. It is now started once and then only updated (magnitude and period). The
+constant force and all other effects are handled as before.
 
 ## How the binaries were built
 

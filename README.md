@@ -3,6 +3,8 @@
 **A Windows app for [GIMX](https://github.com/matlo/GIMX): start/stop, profile editor and live view in one window,
 with an improved `gimx.exe`.** Built for driving a PC wheel (for example a Simucube direct drive base)
 on a PS5 through a Brook wheel adapter, but it works with any GIMX wheel setup.
+New in 1.6: **Gran Turismo 7 telemetry** with extra effects on your wheel (engine, rev limiter,
+wheelspin, lock-up, kerbs and bumps, gear shifts).
 
 ![Drive tab](docs/screenshots/drive.png)
 
@@ -14,6 +16,8 @@ Get the latest **`GimxCockpit-x.y.z.zip`** from the [Releases](../../releases) p
 It contains everything: GIMX Cockpit, the improved `gimx.exe` and all DLLs. No installation needed.
 
 ## Features
+
+A full walk-through of every tab and feature: **[What GIMX Cockpit can do](docs/features.md)**.
 
 **Drive**
 - Start and stop GIMX with one button; pick the profile and the COM port of the GIMX adapter
@@ -28,7 +32,7 @@ It contains everything: GIMX Cockpit, the improved `gimx.exe` and all DLLs. No i
 - Create and edit GIMX profiles without the GIMX config editor
 - Assign steering and pedals by moving them; calibrate the pedals (released position and full travel)
 - Assign buttons on a drawn wheel: click a button in the picture, press the button on your wheel (or the other way round).
-  Includes the H-shifter (gears 1–6, R) and a button box (L4, R4, L5, R5, Reconnect)
+  Includes the H-shifter (gears 1–6, R) and a button box (L4, R4, L5, R5, Reconnect, FFB)
 - **PS button for the G27 emulation**: the G27 has no PS button, but a Brook adapter logs in with
   Share + Start pressed together. GIMX Cockpit maps one wheel button to both
 - Force feedback: device, wheel base range, invert, and gains for steering force, spring, damper and vibration
@@ -36,10 +40,27 @@ It contains everything: GIMX Cockpit, the improved `gimx.exe` and all DLLs. No i
 - Profiles are normal GIMX configuration files: they keep working with the GIMX launcher,
   settings the app does not show are kept, and a `.bak` backup is made before each save
 
+**GT7 Telemetry**
+- Finds the PS5 on your network with one click (*Settings* → *Detect*) and reads the live data
+  Gran Turismo 7 sends: rpm, gear, speed, pedals, wheel slip, tyre temperatures, steering angle
+- Three wheels side by side: your real wheel, what GIMX sends to the console, and the steering wheel in the car
+- **Telemetry effects on your wheel**, on top of the game's force feedback: engine vibration (a smooth
+  sine that follows the rpm), rev limiter, wheelspin, lock-up, kerbs and bumps, gear shifts
+- One overall strength slider plus a 0–200 % slider for each effect; a test vibration
+- Switch the effects on and off in the app or with the **FFB button on your wheel**, also while driving.
+  They pause by themselves in menus
+- Safe by design: the added force is capped, fades in and out, and stops by itself if GIMX Cockpit stops sending
+- Record a lap to CSV
+
 **Log**
 - Every GIMX message with a timestamp, filter for the important ones, copy or save to a file
 
+**Settings**
+- gimx.exe, profile folder, delay before an automatic restart, PS5 address with *Detect*
+
 ![Profile tab](docs/screenshots/profile.png)
+
+![GT7 Telemetry tab](docs/screenshots/telemetry.png)
 
 ## The improved gimx.exe
 
@@ -56,6 +77,8 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (details and source in [`g
 - **Lighter status output:** at most 30 status lines per second instead of up to 250.
 - **Reconnects in the log:** when the console or the Brook re-initialises the wheel while GIMX runs,
   the log says so, with a counter.
+- **Telemetry effects:** mixes the GT7 effects from GIMX Cockpit into the force feedback of your wheel;
+  the engine vibration plays as a smooth sine effect on the wheel.
 
 You can also use GIMX Cockpit with an original GIMX installation (choose its `gimx.exe` under *Settings*);
 these features are then not available.
@@ -75,8 +98,10 @@ these features are then not available.
 1. Unzip the release anywhere, for example `C:\GIMX Cockpit`, and run `GimxCockpit.exe`.
 2. **Profile tab:** *New …*, choose the emulated wheel (for a Brook adapter: *Logitech G27*),
    then assign steering, pedals and buttons. Set *Wheel base range* to the range set in your wheel's software.
-   Assign the **PS** button and, if you like, **Reconnect** in the button box. *Save*.
+   Assign the **PS** button and, if you like, **Reconnect** and **FFB** in the button box. *Save*.
 3. **Drive tab:** choose the profile and the COM port of the GIMX adapter.
+4. **GT7 telemetry (optional):** switch on the PS5, *Settings* → **Detect**, then in the *GT7 Telemetry*
+   tab switch on *Enrich FFB with telemetry*. Start with a low *Strength*.
 
 ### Startup order (PS5 with a Brook adapter)
 
@@ -101,6 +126,10 @@ If the console loses the wheel while driving: hold **Reconnect** for 1 second, t
 | The game stops reacting, GIMX still *Running* | The Brook lost the console. Hold Reconnect (or *Stop* → *Start*), then press PS |
 | Steering too fast or too slow | *Wheel base range* must match the range set in your wheel base's software |
 | Message *adjust your wheel range to …* | You are using an original gimx.exe; the improved one scales the steering itself |
+| *Detect* finds no PS5 | Switch the PS5 on (a menu is enough), check that PC and PS5 are on the same network, or type the PS5's IP (PS5: *Settings → Network → Connection Status*) |
+| GT7 Telemetry shows no data | Allow GIMX Cockpit through the Windows firewall (incoming UDP, port 33740). Close other telemetry apps that use port 33740 |
+| No telemetry effects on the wheel | GIMX must be running with the improved gimx.exe, *Enrich FFB* must be ON and the car's engine running. Try *Test vibration* |
+| Telemetry effects too strong | Lower *Strength* or single effects; a high torque setting on the wheel base makes them stronger too |
 
 ## Building from source
 
@@ -117,11 +146,12 @@ The wheel graphics in `assets/` are generated by `tools/wheel_vector.py`
 
 | Folder | Content |
 |--------|---------|
-| `src/Core` | GIMX profiles, process runner, output parser, SDL input |
+| `src/Core` | GIMX profiles, process runner, output parser, SDL input, GT7 telemetry and effects |
 | `src/UI` | Windows Forms user interface |
 | `assets`, `icon` | Wheel pictures and app icon |
 | `gimx` | Patch and full source of the improved gimx.exe |
-| `tests` | Tests and fake GIMX scripts for them |
+| `docs` | Setup guide, feature walk-through and screenshots |
+| `tests` | Tests, fake GIMX and fake PS5 scripts, screenshot programs |
 | `tools` | Generator for the wheel pictures |
 
 ## License

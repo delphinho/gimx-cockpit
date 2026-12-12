@@ -16,6 +16,7 @@ Brook adapter on a PS5, but the steps are the same for other wheels.
 9. [Save](#9-save)
 10. [Connect and drive](#10-connect-and-drive)
 11. [Check in the game](#11-check-in-the-game)
+12. [Optional: GT7 telemetry effects](#12-optional-gt7-telemetry-effects)
 
 ---
 
@@ -157,6 +158,7 @@ What to assign:
 | **Shifter 1–6, R** | Only if you have an H-shifter |
 | **Button box L4, R4, L5, R5** | Extra G27 buttons, used by some games |
 | **Button box: Reconnect** | Not sent to the console. Held for 1 second while GIMX runs, it restarts GIMX: handy when the console loses the wheel while driving |
+| **Button box: FFB** | Not sent to the console. Switches the Gran Turismo 7 telemetry effects on and off, also while driving (see step 12) |
 
 ## 9. Save
 
@@ -194,3 +196,20 @@ wheel base, the In-game wheel says so (for example *stretched (900° on your 540
 
 If the console loses the wheel while driving: hold **Reconnect** for 1 second, then press **PS**.
 For other problems see *Troubleshooting* in the [README](../README.md#troubleshooting).
+
+## 12. Optional: GT7 telemetry effects
+
+In Gran Turismo 7, GIMX Cockpit can add extra effects to your wheel: engine vibration, rev limiter,
+wheelspin, lock-up, kerbs and bumps, and gear shifts.
+
+1. Switch on the PS5. PC and PS5 must be on the same network.
+2. *Settings* → **Detect**. The PS5's address is filled in and saved.
+3. Open the **GT7 Telemetry** tab and switch on **Enrich FFB with telemetry**. Set **Strength** low
+   (for example 20–35 %), especially with a strong wheel base.
+4. With GIMX running, press **Test vibration**: you should feel a gentle hum. Press it again to stop.
+5. Drive. Tune the single effects with their sliders; switch everything off with the **FFB** button on your wheel.
+
+![GT7 Telemetry tab](screenshots/telemetry.png)
+
+If Windows asks whether GIMX Cockpit may use the network, allow it for private networks. All details:
+[What GIMX Cockpit can do](features.md#4-gt7-telemetry-tab).

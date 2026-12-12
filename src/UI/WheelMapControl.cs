@@ -33,7 +33,7 @@ namespace GimxCockpit.UI
 
         const float CanvasW = 880, CanvasH = 400;
         static readonly RectangleF BoxRect = new RectangleF(658, 316, 206, 82);   // button box below the shifter
-        static readonly string[] BoxIds = { "abs_axis_27", "abs_axis_28", "abs_axis_29", "abs_axis_30", "abs_axis_31", ReconnectId };
+        static readonly string[] BoxIds = { "abs_axis_27", "abs_axis_28", "abs_axis_29", "abs_axis_30", "abs_axis_31", ReconnectId, FfbToggleId };
 
         EmulatedWheel wheel;
         readonly List<Target> targets = new List<Target>();
@@ -66,6 +66,7 @@ namespace GimxCockpit.UI
 
         public const string PsComboId = "ps_combo";
         public const string ReconnectId = "reconnect";   // not a PlayStation button: makes GIMX Cockpit restart GIMX
+        public const string FfbToggleId = "ffb_toggle";  // not a PlayStation button: toggles the telemetry force feedback
 
         public void SetWheel(EmulatedWheel w)
         {
@@ -74,6 +75,7 @@ namespace GimxCockpit.UI
             var labels = w.Buttons.ToDictionary(k => k.Key, k => k.Value);
             if (w.NeedsPsCombo) labels[PsComboId] = "PS";
             labels[ReconnectId] = "Reconnect";
+            labels[FfbToggleId] = "FFB";
             Action<string, Shape, float, float, float, float> add = (id, shape, x, y, bw, bh) =>
             {
                 if (labels.ContainsKey(id))
@@ -94,9 +96,10 @@ namespace GimxCockpit.UI
             }
             // extra buttons of the emulated wheel (L4..R5, Plus, Minus, dial...)
             var extras = new[] { "abs_axis_27", "abs_axis_28", "abs_axis_29", "abs_axis_30", "abs_axis_31" }.Where(labels.ContainsKey).ToList();
-            // the last row of the button box: Reconnect, across the full width
-            float rw = BoxRect.Width - 20, rh = 24;
-            add(ReconnectId, Shape.Pill, BoxRect.X + 10, BoxRect.Bottom - 8 - rh, rw, rh);
+            // the last row of the button box: Reconnect and FFB side by side
+            float rh = 24, rgap = 6, half = (BoxRect.Width - 20 - rgap) / 2;
+            add(ReconnectId, Shape.Pill, BoxRect.X + 10, BoxRect.Bottom - 8 - rh, half, rh);
+            add(FfbToggleId, Shape.Pill, BoxRect.X + 10 + half + rgap, BoxRect.Bottom - 8 - rh, half, rh);
             // ... sit in a separate button box below the shifter
             if (extras.Count > 0)
             {

@@ -16,6 +16,7 @@ namespace GimxCockpit.UI
         readonly DrivePage drive;
         readonly ProfilePage profile;
         readonly LogPage log;
+        readonly TelemetryPage telemetry;
         readonly SettingsPage settings;
         readonly NavTab[] tabs;
         readonly Control[] pages;
@@ -49,7 +50,7 @@ namespace GimxCockpit.UI
 
             // navigation
             var nav = new Panel { Dock = DockStyle.Top, Height = 42, BackColor = Theme.Back };
-            tabs = new[] { new NavTab("Drive"), new NavTab("Profile"), new NavTab("Log"), new NavTab("Settings") };
+            tabs = new[] { new NavTab("Drive"), new NavTab("Profile"), new NavTab("GT7 Telemetry"), new NavTab("Log"), new NavTab("Settings") };
             int x = 10;
             foreach (var t in tabs) { t.Location = new Point(x, 0); x += t.Width; nav.Controls.Add(t); }
             var line = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Border };
@@ -58,8 +59,9 @@ namespace GimxCockpit.UI
             drive = new DrivePage(app);
             profile = new ProfilePage(app);
             log = new LogPage(app);
+            telemetry = new TelemetryPage(app);
             settings = new SettingsPage(app);
-            pages = new Control[] { drive, profile, log, settings };
+            pages = new Control[] { drive, profile, telemetry, log, settings };
             foreach (var p in pages) { p.Visible = false; content.Controls.Add(p); }
 
             Controls.Add(content);
@@ -83,7 +85,7 @@ namespace GimxCockpit.UI
             if (!string.IsNullOrEmpty(startupNote)) app.AddLog(startupNote, LineKind.Warning);
 
             OnState(RunnerState.Stopped);
-            ShowPage(File.Exists(app.GimxExe) ? (app.Profile == null ? 1 : 0) : 3);
+            ShowPage(File.Exists(app.GimxExe) ? (app.Profile == null ? 1 : 0) : 4);
         }
 
         void Ui(Action a)
@@ -158,7 +160,7 @@ namespace GimxCockpit.UI
             if (!File.Exists(exe))
             {
                 MessageBox.Show(this, "gimx.exe was not found. Please set it under \"Settings\".", "GIMX Cockpit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                ShowPage(3); return;
+                ShowPage(4); return;
             }
             if (app.Profile == null)
             {
@@ -198,28 +200,54 @@ namespace GimxCockpit.UI
         DateTime? watchFrom;        // start reading the reconnect button from then on
         DateTime? reconnectHeldSince;
         bool reconnectFired;
+        bool ffbWasDown;
         const double ReconnectHoldSeconds = 1.0;
 
-        void WatchReconnectButton()
+        void WatchSpecialButtons()
         {
-            var btn = app.Settings.ReconnectButton;
-            if (btn == null || !app.Input.Available) return;
+            var reconnect = app.Settings.ReconnectButton;
+            var ffb = app.Settings.FfbToggleButton;
+            var watchDev = reconnect ?? ffb;   // both are normally on the same wheel
+            if (watchDev == null || !app.Input.Available) return;
             if (!app.Input.Watching)
             {
                 if (!watchFrom.HasValue || DateTime.Now < watchFrom.Value) return;
-                app.Input.Watch(btn);
+                app.Input.Watch(watchDev);
             }
             app.Input.Poll();
-            bool pressed = app.Input.ButtonPressed(btn) == true;
-            if (!pressed) { reconnectHeldSince = null; reconnectFired = false; return; }
-            if (!reconnectHeldSince.HasValue) reconnectHeldSince = DateTime.Now;
-            if (!reconnectFired && (DateTime.Now - reconnectHeldSince.Value).TotalSeconds >= ReconnectHoldSeconds
-                && (app.Runner.State == RunnerState.Running || app.Runner.State == RunnerState.WaitingForRestart))
+
+            // reconnect: hold ~1 s
+            if (reconnect != null)
             {
-                reconnectFired = true;   // once per press
-                app.AddLog("Reconnect button held – restarting GIMX, then press PS", LineKind.Warning);
-                app.Runner.Reconnect();
+                bool pressed = app.Input.ButtonPressed(reconnect) == true;
+                if (!pressed) { reconnectHeldSince = null; reconnectFired = false; }
+                else
+                {
+                    if (!reconnectHeldSince.HasValue) reconnectHeldSince = DateTime.Now;
+                    if (!reconnectFired && (DateTime.Now - reconnectHeldSince.Value).TotalSeconds >= ReconnectHoldSeconds
+                        && (app.Runner.State == RunnerState.Running || app.Runner.State == RunnerState.WaitingForRestart))
+                    {
+                        reconnectFired = true;   // once per press
+                        app.AddLog("Reconnect button held – restarting GIMX, then press PS", LineKind.Warning);
+                        app.Runner.Reconnect();
+                    }
+                }
             }
+
+            // telemetry FFB: toggle on each press
+            if (ffb != null)
+            {
+                bool down = app.Input.ButtonPressed(ffb) == true;
+                if (down && !ffbWasDown)
+                {
+                    bool now = !app.Settings.TelemetryEnrichFfb;
+                    app.Settings.TelemetryEnrichFfb = now;
+                    app.Settings.Save();
+                    app.AddLog("Telemetry force feedback " + (now ? "ON" : "OFF") + " (wheel button)", LineKind.Info);
+                }
+                ffbWasDown = down;
+            }
+            else ffbWasDown = false;
         }
 
         void OnTick()
@@ -230,7 +258,7 @@ namespace GimxCockpit.UI
             }
             else if (app.GimxRunning)
             {
-                WatchReconnectButton();
+                WatchSpecialButtons();
             }
             drive.Tick();
             profile.Tick();

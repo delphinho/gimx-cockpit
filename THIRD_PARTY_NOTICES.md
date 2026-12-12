@@ -19,7 +19,7 @@ The DLLs other than `libgimxinput.dll` and `libgimxserial.dll` are the unchanged
 Windows release, which takes them from MSYS2 (sources of the MSYS2 packages:
 https://github.com/msys2/MINGW-packages and https://repo.msys2.org/mingw/sources/).
 
-PlayStation, PS5 and the PlayStation button symbols are trademarks of Sony Interactive Entertainment.
+PlayStation, PS5, the PlayStation button symbols and Gran Turismo are trademarks of Sony Interactive Entertainment.
 Logitech, G27, G29, Thrustmaster, T300RS, Brook, Simucube, Fanatec and other product names are
 trademarks of their respective owners. They are used here only to describe what the software works
 with. This project is not affiliated with any of these companies or with the GIMX project.

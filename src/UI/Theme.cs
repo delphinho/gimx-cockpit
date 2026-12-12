@@ -58,7 +58,7 @@ namespace GimxCockpit.UI
 
         public static Label MakeLabel(string text, Font font = null, Color? color = null)
         {
-            return new Label { Text = text, AutoSize = true, Font = font ?? Body, ForeColor = color ?? Text, BackColor = Color.Transparent };
+            return new Label { Text = text, UseMnemonic = false, AutoSize = true, Font = font ?? Body, ForeColor = color ?? Text, BackColor = Color.Transparent };
         }
     }
 }

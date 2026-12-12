@@ -1,7 +1,7 @@
 /*
  Copyright (c) 2016 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
- Modified for GIMX Cockpit (2026-12-10): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
+ Modified for GIMX Cockpit (2026-12-12): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #include <math.h>
@@ -93,6 +93,7 @@ struct joystick_device {
         int ids[sizeof(effect_types) / sizeof(*effect_types)];
         int (*haptic_cb)(const GE_Event * event);
         int hasSimpleRumble;
+        int sine_running; // a periodic (sine) effect is playing; update it instead of restarting, so it stays smooth
     } force_feedback;
     struct {
         int joystickHatButtonBaseIndex; // the base index of the generated hat buttons equals the number of physical buttons
@@ -157,6 +158,7 @@ static int get_effect_id(struct joystick_device * device, GE_HapticType type) {
 static void open_haptic(struct joystick_device * device, SDL_Joystick* joystick) {
 
     device->force_feedback.effects = GE_HAPTIC_NONE;
+    device->force_feedback.sine_running = 0;
 
     SDL_Haptic* haptic = SDL_HapticOpenFromJoystick(joystick);
     if (haptic) {
@@ -1128,9 +1130,17 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
             PRINT_ERROR_SDL("SDL_HapticUpdateEffect");
             return -1;
         }
-        if (SDL_HapticRunEffect(joystick->force_feedback.haptic, effect_id, 1)) {
-            PRINT_ERROR_SDL("SDL_HapticRunEffect");
-            return -1;
+        // A periodic (sine) effect must keep running continuously: starting it again every update would
+        // reset its phase and ruin the waveform. Start it once, then only update its magnitude/period.
+        int skip_run = (event->type == GE_JOYSINEFORCE && joystick->force_feedback.sine_running);
+        if (!skip_run) {
+            if (SDL_HapticRunEffect(joystick->force_feedback.haptic, effect_id, 1)) {
+                PRINT_ERROR_SDL("SDL_HapticRunEffect");
+                return -1;
+            }
+            if (event->type == GE_JOYSINEFORCE) {
+                joystick->force_feedback.sine_running = 1;
+            }
         }
     }
     return 0;

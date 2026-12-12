@@ -438,18 +438,51 @@ index 0549ff0..6a1e8a7 100644
 +
  #endif /* HAPTIC_CORE_H_ */
 diff --git a/core/haptic/sink/haptic_sink_os.c b/core/haptic/sink/haptic_sink_os.c
-index 52464ee..e14d656 100644
+index 52464ee..df467ad 100644
 --- a/core/haptic/sink/haptic_sink_os.c
 +++ b/core/haptic/sink/haptic_sink_os.c
-@@ -7,6 +7,7 @@
+@@ -4,12 +4,18 @@
+  */
+ 
+ #include <stdlib.h>
++#include <stdio.h>
  #include <gimxinput/include/ginput.h>
  #include <haptic/haptic_common.h>
  #include <haptic/haptic_sink.h>
 +#include <controller.h>
++#include <tele_fx.h>
  
  struct haptic_sink_state {
      int joystick;
-@@ -100,7 +101,9 @@ static void haptic_sink_os_process(struct haptic_sink_state * state, const s_hap
++    int base;          // last constant-force level from the console (0 when not playing)
++    int fx_was_active; // to restore the clean base once when effects switch off
++    int has_sine;      // the wheel can play a hardware sine (smooth engine rumble)
+ };
+ 
+ static void dump_event(const GE_Event * event) {
+@@ -47,6 +53,8 @@ static struct haptic_sink_state * haptic_sink_os_init(int joystick) {
+             if (ptr != NULL) {
+                 struct haptic_sink_state * state = (struct haptic_sink_state *) ptr;
+                 state->joystick = joystick;
++                state->has_sine = (haptic & GE_HAPTIC_SINE) != 0;
++                tele_fx_init(); // start the GIMX Cockpit telemetry-effects receiver
+                 return state;
+             } else {
+                 PRINT_ERROR_ALLOC_FAILED("calloc");
+@@ -70,6 +78,12 @@ static void haptic_sink_os_process(struct haptic_sink_state * state, const s_hap
+     switch (data->type) {
+     case E_DATA_TYPE_CONSTANT:
+         event.type = GE_JOYCONSTANTFORCE;
++        // remember the steering force the console wants; the telemetry effects ride on top of it
++        state->base = data->playing ? data->constant.level : 0;
++        if (tele_fx_active()) {
++            // while effects run, the update tick owns the constant-force output (base + oscillation)
++            return;
++        }
+         if (data->playing) {
+             event.jconstant.level = data->constant.level;
+         }
+@@ -100,7 +114,9 @@ static void haptic_sink_os_process(struct haptic_sink_state * state, const s_hap
          ret = 1;
          break;
      case E_DATA_TYPE_RANGE:
@@ -460,6 +493,60 @@ index 52464ee..e14d656 100644
          break;
      case E_DATA_TYPE_NONE:
      case E_DATA_TYPE_RUMBLE:
+@@ -129,9 +145,51 @@ static void haptic_sink_os_process(struct haptic_sink_state * state, const s_hap
+     }
+ }
+ 
+-static void haptic_sink_os_update(struct haptic_sink_state * state __attribute__((unused))) {
++static void sine_event(struct haptic_sink_state * state, int magnitude, int period_ms) {
++    GE_Event event = { .which = state->joystick };
++    event.jperiodic.type = GE_JOYSINEFORCE;
++    event.jperiodic.which = (unsigned char) state->joystick;
++    event.jperiodic.sine.direction = 0;
++    event.jperiodic.sine.period = (unsigned short) period_ms;
++    event.jperiodic.sine.magnitude = (short) magnitude;
++    event.jperiodic.sine.offset = 0;
++    ginput_joystick_set_haptic(&event);
++}
++
++static void constant_event(struct haptic_sink_state * state, int level) {
++    if (level > 32767) level = 32767;
++    if (level < -32768) level = -32768;
++    GE_Event event = { .which = state->joystick };
++    event.type = GE_JOYCONSTANTFORCE;
++    event.jconstant.level = (short) level;
++    ginput_joystick_set_haptic(&event);
++}
+ 
+-    // nothing to do here
++static void haptic_sink_os_update(struct haptic_sink_state * state) {
++
++    int sine_mag = 0, sine_period = 20, engine_off = 0;
++    // MUST run every tick: it drains the socket and advances the ramp
++    int off = tele_fx_update(&sine_mag, &sine_period, &engine_off);
++    if (tele_fx_active()) {
++        // engine rumble: a smooth hardware sine where the wheel supports it, else folded into the force
++        if (state->has_sine) {
++            sine_event(state, sine_mag, sine_period);
++            constant_event(state, state->base + off);
++        } else {
++            constant_event(state, state->base + off + engine_off);
++        }
++        if (!state->fx_was_active) {
++            printf("[tele_fx] sink: effects on, joystick %d, base=%d sine=%s mag=%d period=%dms transient=%d\n",
++                   state->joystick, state->base, state->has_sine ? "yes" : "no(fallback)", sine_mag, sine_period, off);
++            fflush(stdout);
++        }
++        state->fx_was_active = 1;
++    } else if (state->fx_was_active) {
++        // effects just switched off: silence the sine and restore the clean steering force once
++        state->fx_was_active = 0;
++        if (state->has_sine) sine_event(state, 0, sine_period);
++        constant_event(state, state->base);
++    }
+ }
+ 
+ static s_haptic_core_ids haptic_sink_os_ids[] = {
 diff --git a/core/haptic/source/haptic_source_lg.c b/core/haptic/source/haptic_source_lg.c
 index 12dd7fe..ab2fbb5 100644
 --- a/core/haptic/source/haptic_source_lg.c
@@ -582,6 +669,330 @@ index 70751b6..3c51ba7 100644
  e_gimx_status mainloop();
  
  #endif /* MAINLOOP_H_ */
+diff --git a/core/tele_fx.c b/core/tele_fx.c
+new file mode 100644
+index 0000000..0f045fc
+--- /dev/null
++++ b/core/tele_fx.c
+@@ -0,0 +1,287 @@
++/*
++ GIMX Cockpit telemetry effects.
++ License: GPLv3
++
++ GIMX Cockpit computes the effect intensities from Gran Turismo 7 telemetry and sends them here,
++ to 127.0.0.1:29810, as a small fixed-size packet at ~100 Hz. This module turns those slow-moving
++ intensities into an actual waveform at the GIMX refresh rate and adds it on top of the steering
++ force in the OS haptic sink.
++
++ Safety:
++   - The added offset is hard-clamped to TELE_FX_MAX (a small fraction of full scale).
++   - If no packet arrives for TELE_FX_TIMEOUT_MS, the effects fade out (fail-safe).
++   - Switching on/off ramps over ~0.2 s, so there is never a jolt.
++   - When nothing is active, the sink is left completely untouched.
++*/
++
++#include "tele_fx.h"
++
++#include <string.h>
++#include <stdio.h>
++#include <stdarg.h>
++#include <math.h>
++
++#ifdef WIN32
++#include <winsock2.h>
++#include <ws2tcpip.h>
++#include <windows.h>
++#else
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <time.h>
++#endif
++
++#define TELE_FX_PORT        29810
++#define TELE_FX_MAGIC       0x58463147u   /* "G1FX" little-endian */
++#define TELE_FX_MAX         5000          /* hard cap on the added offset (of 32767) */
++#define TELE_FX_TIMEOUT_MS  250.0         /* no packet for this long -> fade out */
++#define TELE_FX_RAMP_S      0.20          /* on/off fade time */
++
++#ifndef M_PI
++#define M_PI 3.14159265358979323846
++#endif
++
++/* The packet GIMX Cockpit sends. Keep this layout in sync with the C# sender. */
++#pragma pack(push, 1)
++typedef struct {
++    unsigned int magic;      /* TELE_FX_MAGIC */
++    float master;            /* 0 = off, >0 = armed (overall gain 0..1) */
++    float engineAmp;         /* 0..1 */
++    float engineHz;          /* oscillation frequency of the engine rumble, Hz */
++    float rev;               /* 0..1 rev-limiter */
++    float wheelspin;         /* 0..1 */
++    float lockup;            /* 0..1 */
++    float kerb;              /* 0..1 */
++    float shift;             /* 0..1 */
++} s_fx_packet;
++#pragma pack(pop)
++
++/* amplitude (in constant-force units) that each effect reaches at value 1.0 */
++#define SC_ENGINE     7000.0
++#define SC_REV        7000.0
++#define SC_SPIN       5000.0
++#define SC_LOCK       6000.0
++#define SC_KERB       8000.0
++#define SC_SHIFT      8000.0
++
++/* fixed carrier frequencies (Hz) for the effects whose pitch does not vary */
++#define HZ_REV        55.0
++#define HZ_SPIN       20.0
++#define HZ_LOCK       12.0
++#define HZ_KERB       40.0
++#define HZ_SHIFT      30.0
++
++static int initialised = 0;
++#ifdef WIN32
++static SOCKET sock = INVALID_SOCKET;
++#else
++static int sock = -1;
++#endif
++
++static s_fx_packet latest;        /* last packet received */
++static double last_packet_ms = -1e18;
++static double envelope = 0.0;      /* 0..1 on/off ramp */
++static double engine_phase = 0.0;  /* radians, accumulated (engine pitch varies) */
++static double t_sec = 0.0;         /* running clock for fixed-frequency carriers */
++static double last_now_ms = -1.0;
++static unsigned long packets_seen = 0;
++static int was_active = 0;
++static double last_status_ms = 0.0;
++static int last_offset = 0;
++
++static void diag(const char * fmt, ...) {
++    va_list ap;
++    va_start(ap, fmt);
++    printf("[tele_fx] ");
++    vprintf(fmt, ap);
++    printf("\n");
++    fflush(stdout);
++    va_end(ap);
++}
++
++static double now_ms(void) {
++#ifdef WIN32
++    static LARGE_INTEGER freq = { .QuadPart = 0 };
++    LARGE_INTEGER c;
++    if (freq.QuadPart == 0) {
++        QueryPerformanceFrequency(&freq);
++    }
++    QueryPerformanceCounter(&c);
++    return (double) c.QuadPart * 1000.0 / (double) freq.QuadPart;
++#else
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (double) ts.tv_sec * 1000.0 + (double) ts.tv_nsec / 1e6;
++#endif
++}
++
++void tele_fx_init(void) {
++    if (initialised) {
++        return;
++    }
++    initialised = 1;
++    memset(&latest, 0, sizeof(latest));
++
++#ifdef WIN32
++    WSADATA wsa;
++    WSAStartup(MAKEWORD(2, 2), &wsa); /* refcounted; GIMX already uses winsock */
++    sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++    if (sock == INVALID_SOCKET) {
++        return;
++    }
++    u_long nb = 1;
++    ioctlsocket(sock, FIONBIO, &nb);
++#else
++    sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
++    if (sock < 0) {
++        return;
++    }
++    fcntl(sock, F_SETFL, O_NONBLOCK);
++#endif
++    struct sockaddr_in addr;
++    memset(&addr, 0, sizeof(addr));
++    addr.sin_family = AF_INET;
++    addr.sin_port = htons(TELE_FX_PORT);
++    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK); /* local only */
++    if (bind(sock, (struct sockaddr *) &addr, sizeof(addr)) != 0) {
++#ifdef WIN32
++        diag("ERROR: could not listen on 127.0.0.1:%d (WSA err %d)", TELE_FX_PORT, WSAGetLastError());
++        closesocket(sock);
++        sock = INVALID_SOCKET;
++#else
++        diag("ERROR: could not listen on 127.0.0.1:%d", TELE_FX_PORT);
++        close(sock);
++        sock = -1;
++#endif
++    } else {
++        diag("listening for GIMX Cockpit effects on 127.0.0.1:%d", TELE_FX_PORT);
++    }
++}
++
++/* Drain the socket, keeping only the newest valid packet. */
++static void drain(double now) {
++#ifdef WIN32
++    if (sock == INVALID_SOCKET) {
++        return;
++    }
++#else
++    if (sock < 0) {
++        return;
++    }
++#endif
++    s_fx_packet p;
++    for (;;) {
++        int n = recv(sock, (char *) &p, sizeof(p), 0);
++        if (n != (int) sizeof(p)) {
++            break;
++        }
++        if (p.magic != TELE_FX_MAGIC) {
++            continue;
++        }
++        if (packets_seen == 0) {
++            diag("first effect packet received (master=%.2f) - link to GIMX Cockpit is up", p.master);
++        }
++        packets_seen++;
++        latest = p;
++        last_packet_ms = now;
++    }
++}
++
++int tele_fx_active(void) {
++    return envelope > 0.0005 ? 1 : 0;
++}
++
++static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
++
++int tele_fx_update(int *sine_mag, int *sine_period_ms, int *engine_offset) {
++    if (sine_mag) *sine_mag = 0;
++    if (sine_period_ms) *sine_period_ms = 20;
++    if (engine_offset) *engine_offset = 0;
++
++    double now = now_ms();
++    if (last_now_ms < 0) {
++        last_now_ms = now;
++    }
++    double dt = (now - last_now_ms) / 1000.0;
++    last_now_ms = now;
++    if (dt < 0.0) {
++        dt = 0.0;
++    }
++    if (dt > 0.1) {
++        dt = 0.1; /* guard against a stall */
++    }
++    t_sec += dt;
++
++    drain(now);
++
++    /* target envelope: on only while a recent packet says master > 0 */
++    double target = 0.0;
++    if ((now - last_packet_ms) < TELE_FX_TIMEOUT_MS && latest.master > 0.0f) {
++        target = latest.master > 1.0f ? 1.0 : (double) latest.master;
++    }
++    double step = (TELE_FX_RAMP_S > 0.0) ? dt / TELE_FX_RAMP_S : 1.0;
++    if (envelope < target) {
++        envelope += step;
++        if (envelope > target) envelope = target;
++    } else if (envelope > target) {
++        envelope -= step;
++        if (envelope < target) envelope = target;
++    }
++
++    int active = envelope > 0.0005 ? 1 : 0;
++    if (active && !was_active) {
++        diag("effects ARMED - adding vibration to the steering force");
++    } else if (!active && was_active) {
++        diag("effects off - steering force left untouched");
++    }
++    was_active = active;
++    if (!active) {
++        last_offset = 0;
++        return 0;
++    }
++
++    /* engine rumble pitch follows engineHz; accumulate phase for the fallback oscillation */
++    double hz = latest.engineHz;
++    if (hz < 0.0) hz = 0.0;
++    if (hz > 200.0) hz = 200.0;
++    engine_phase += 2.0 * M_PI * hz * dt;
++    if (engine_phase > 2.0 * M_PI * 1e6) {
++        engine_phase = fmod(engine_phase, 2.0 * M_PI);
++    }
++
++    /* engine as a hardware sine: magnitude and period */
++    double eng_amp = clampd(SC_ENGINE * (double) latest.engineAmp * envelope, 0.0, TELE_FX_MAX);
++    if (sine_mag) *sine_mag = (int) eng_amp;
++    if (sine_period_ms) {
++        double p = hz > 1.0 ? 1000.0 / hz : 1000.0;
++        *sine_period_ms = (int) clampd(p, 5.0, 200.0);
++    }
++    /* engine as a constant-force oscillation (fallback) */
++    if (engine_offset) {
++        *engine_offset = (int) clampd(SC_ENGINE * (double) latest.engineAmp * sin(engine_phase) * envelope,
++                                      -TELE_FX_MAX, TELE_FX_MAX);
++    }
++
++    /* short, punchy effects ride on the constant force */
++    double osc = 0.0;
++    osc += SC_REV   * (double) latest.rev       * sin(2.0 * M_PI * HZ_REV  * t_sec);
++    osc += SC_SPIN  * (double) latest.wheelspin * sin(2.0 * M_PI * HZ_SPIN * t_sec);
++    osc += SC_LOCK  * (double) latest.lockup    * sin(2.0 * M_PI * HZ_LOCK * t_sec);
++    osc += SC_KERB  * (double) latest.kerb      * sin(2.0 * M_PI * HZ_KERB * t_sec);
++    osc += SC_SHIFT * (double) latest.shift     * sin(2.0 * M_PI * HZ_SHIFT * t_sec);
++    osc *= envelope;
++    osc = clampd(osc, -TELE_FX_MAX, TELE_FX_MAX);
++    last_offset = (int) osc;
++
++    if (now - last_status_ms > 1000.0) {
++        last_status_ms = now;
++        diag("active: env=%.2f engineAmp=%.2f hz=%.0f sineMag=%d transOffset=%d (packets=%lu)",
++             envelope, (double) latest.engineAmp, (double) latest.engineHz,
++             sine_mag ? *sine_mag : 0, last_offset, packets_seen);
++    }
++
++    return last_offset;
++}
+diff --git a/core/tele_fx.h b/core/tele_fx.h
+new file mode 100644
+index 0000000..a7d07f6
+--- /dev/null
++++ b/core/tele_fx.h
+@@ -0,0 +1,25 @@
++/*
++ GIMX Cockpit telemetry effects: receives effect parameters from GIMX Cockpit over a local
++ UDP socket and turns them into a small oscillation that is added on top of the steering force.
++ License: GPLv3
++ */
++#ifndef TELE_FX_H_
++#define TELE_FX_H_
++
++// Open the local receiver (idempotent). Safe to call once at startup.
++void tele_fx_init(void);
++
++// True while effects are fading in, active, or fading out. While true the OS sink drives the
++// constant force every tick; while false the sink behaves exactly as before.
++int tele_fx_active(void);
++
++// Advance the effects by one tick and read the results. Call once per sink update.
++//   return value   : signed offset for the CONSTANT force (the short, punchy effects:
++//                    kerb, lock-up, wheelspin, rev-limit, shift), enveloped and clamped.
++//   *sine_mag      : magnitude (0..clamp) for the engine rumble as a hardware SINE effect.
++//   *sine_period_ms: period of that sine in milliseconds.
++//   *engine_offset : the engine rumble as a constant-force oscillation instead (fallback for
++//                    wheels that cannot play a sine); use this OR the sine, never both.
++int tele_fx_update(int *sine_mag, int *sine_period_ms, int *engine_offset);
++
++#endif /* TELE_FX_H_ */
 diff --git a/core/xml_defs.h b/core/xml_defs.h
 index f1926b5..40deab3 100644
 --- a/core/xml_defs.h
@@ -689,7 +1100,7 @@ index 899f1b1..d57c29e 100644
          CreateInversionNode(node, tweaks);
          CreateGainNode(node, tweaks);
 diff --git a/shared/gimxinput/src/sdl/sdlinput.c b/shared/gimxinput/src/sdl/sdlinput.c
-index 23d5090..16a66fb 100644
+index 23d5090..93c4351 100644
 --- a/shared/gimxinput/src/sdl/sdlinput.c
 +++ b/shared/gimxinput/src/sdl/sdlinput.c
 @@ -4,6 +4,9 @@
@@ -724,7 +1135,23 @@ index 23d5090..16a66fb 100644
      SDL_Joystick* joystick;
      SDL_GameController* controller;
      struct {
-@@ -236,6 +245,23 @@ static void open_haptic(struct joystick_device * device, SDL_Joystick* joystick)
+@@ -83,6 +92,7 @@ struct joystick_device {
+         int ids[sizeof(effect_types) / sizeof(*effect_types)];
+         int (*haptic_cb)(const GE_Event * event);
+         int hasSimpleRumble;
++        int sine_running; // a periodic (sine) effect is playing; update it instead of restarting, so it stays smooth
+     } force_feedback;
+     struct {
+         int joystickHatButtonBaseIndex; // the base index of the generated hat buttons equals the number of physical buttons
+@@ -147,6 +157,7 @@ static int get_effect_id(struct joystick_device * device, GE_HapticType type) {
+ static void open_haptic(struct joystick_device * device, SDL_Joystick* joystick) {
+ 
+     device->force_feedback.effects = GE_HAPTIC_NONE;
++    device->force_feedback.sine_running = 0;
+ 
+     SDL_Haptic* haptic = SDL_HapticOpenFromJoystick(joystick);
+     if (haptic) {
+@@ -236,6 +247,23 @@ static void open_haptic(struct joystick_device * device, SDL_Joystick* joystick)
      }
  }
  
@@ -748,7 +1175,7 @@ index 23d5090..16a66fb 100644
  static int js_open(int joystick_index, SDL_GameController ** controller, SDL_Joystick ** joystick) {
  
      if (SDL_IsGameController(joystick_index)) {
-@@ -276,6 +302,138 @@ static int js_open(int joystick_index, SDL_GameController ** controller, SDL_Joy
+@@ -276,6 +304,138 @@ static int js_open(int joystick_index, SDL_GameController ** controller, SDL_Joy
      return instanceId;
  }
  
@@ -887,7 +1314,7 @@ index 23d5090..16a66fb 100644
  static int sdlinput_js_init(const GPOLL_INTERFACE * poll_interface __attribute__((unused)), int (*callback)(GE_Event*)) {
  
      int i;
-@@ -309,48 +467,26 @@ static int sdlinput_js_init(const GPOLL_INTERFACE * poll_interface __attribute__
+@@ -309,48 +469,26 @@ static int sdlinput_js_init(const GPOLL_INTERFACE * poll_interface __attribute__
  
      for (i = 0; i < SDL_NumJoysticks(); ++i) {
  
@@ -942,7 +1369,7 @@ index 23d5090..16a66fb 100644
          GLIST_ADD(sdl_devices, device);
      }
  
-@@ -448,6 +584,9 @@ static const char* sdlinput_js_name(int id) {
+@@ -448,6 +586,9 @@ static const char* sdlinput_js_name(int id) {
      if (device->name) {
          return device->name;
      }
@@ -952,7 +1379,7 @@ index 23d5090..16a66fb 100644
      if (device->controller) {
          return SDL_GameControllerName(device->controller);
      }
-@@ -485,15 +624,8 @@ static int js_close_internal(void * user) {
+@@ -485,15 +626,8 @@ static int js_close_internal(void * user) {
          free(device->name);
          --joysticks_registered;
      } else {
@@ -970,7 +1397,7 @@ index 23d5090..16a66fb 100644
      }
  
      indexToJoystick[device->index] = NULL;
-@@ -650,7 +782,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+@@ -650,7 +784,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
          break;
      case SDL_JOYBUTTONDOWN:
          index = sdlInstanceIdToIndex[se->jbutton.which];
@@ -979,7 +1406,7 @@ index 23d5090..16a66fb 100644
              return 0;
          }
          ge->type = GE_JOYBUTTONDOWN;
-@@ -659,7 +791,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+@@ -659,7 +793,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
          break;
      case SDL_JOYBUTTONUP:
          index = sdlInstanceIdToIndex[se->jbutton.which];
@@ -988,7 +1415,7 @@ index 23d5090..16a66fb 100644
              return 0;
          }
          ge->type = GE_JOYBUTTONUP;
-@@ -667,11 +799,19 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+@@ -667,11 +801,19 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
          ge->jbutton.button = se->jbutton.button;
          break;
      case SDL_CONTROLLERBUTTONDOWN:
@@ -1008,7 +1435,7 @@ index 23d5090..16a66fb 100644
          ge->type = GE_JOYBUTTONUP;
          ge->jbutton.which = sdlInstanceIdToIndex[se->cbutton.which];
          ge->jbutton.button = se->cbutton.button;
-@@ -684,7 +824,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+@@ -684,7 +826,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
          break;
      case SDL_JOYAXISMOTION:
          index = sdlInstanceIdToIndex[se->jaxis.which];
@@ -1017,7 +1444,7 @@ index 23d5090..16a66fb 100644
              return 0;
          }
          ge->type = GE_JOYAXISMOTION;
-@@ -693,6 +833,10 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+@@ -693,6 +835,10 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
          ge->jaxis.value = se->jaxis.value;
          break;
      case SDL_CONTROLLERAXISMOTION:
@@ -1028,7 +1455,7 @@ index 23d5090..16a66fb 100644
          ge->type = GE_JOYAXISMOTION;
          ge->jaxis.which = sdlInstanceIdToIndex[se->caxis.which];
          ge->jaxis.axis = se->caxis.axis;
-@@ -700,7 +844,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
+@@ -700,7 +846,7 @@ static inline int convert_s2g(SDL_Event* se, GE_Event* ge, int size) {
          break;
      case SDL_JOYHATMOTION:
          index = sdlInstanceIdToIndex[se->jhat.which];
@@ -1037,7 +1464,7 @@ index 23d5090..16a66fb 100644
              return 0;
          }
          ge->type = GE_JOYHATMOTION;
-@@ -839,6 +983,14 @@ static int sdl_peep_events(GE_Event* events, int size) {
+@@ -839,6 +985,14 @@ static int sdl_peep_events(GE_Event* events, int size) {
  
      j = 0;
      for (i = 0; i < nb && j < size; ++i) {
@@ -1052,7 +1479,7 @@ index 23d5090..16a66fb 100644
          j += convert_s2g(sdl_events + i, events + j, size - j);
      }
  
-@@ -860,6 +1012,9 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
+@@ -860,6 +1014,9 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
          return -1;
      }
      struct joystick_device * joystick = indexToJoystick[event->which];
@@ -1062,7 +1489,7 @@ index 23d5090..16a66fb 100644
      if (joystick->controller == NULL && joystick->joystick == NULL) {
          if (joystick->force_feedback.haptic_cb != NULL) {
              return joystick->force_feedback.haptic_cb(event);
-@@ -967,7 +1122,7 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
+@@ -967,14 +1124,22 @@ static int sdlinput_joystick_set_haptic(const GE_Event * event) {
      default:
          break;
      }
@@ -1071,6 +1498,24 @@ index 23d5090..16a66fb 100644
          if (SDL_HapticUpdateEffect(joystick->force_feedback.haptic, effect_id, &effect)) {
              PRINT_ERROR_SDL("SDL_HapticUpdateEffect");
              return -1;
+         }
+-        if (SDL_HapticRunEffect(joystick->force_feedback.haptic, effect_id, 1)) {
+-            PRINT_ERROR_SDL("SDL_HapticRunEffect");
+-            return -1;
++        // A periodic (sine) effect must keep running continuously: starting it again every update would
++        // reset its phase and ruin the waveform. Start it once, then only update its magnitude/period.
++        int skip_run = (event->type == GE_JOYSINEFORCE && joystick->force_feedback.sine_running);
++        if (!skip_run) {
++            if (SDL_HapticRunEffect(joystick->force_feedback.haptic, effect_id, 1)) {
++                PRINT_ERROR_SDL("SDL_HapticRunEffect");
++                return -1;
++            }
++            if (event->type == GE_JOYSINEFORCE) {
++                joystick->force_feedback.sine_running = 1;
++            }
+         }
+     }
+     return 0;
 diff --git a/shared/gimxserial/src/windows/gserial.c b/shared/gimxserial/src/windows/gserial.c
 index 5218eb6..60ee539 100644
 --- a/shared/gimxserial/src/windows/gserial.c

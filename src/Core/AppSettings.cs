@@ -16,6 +16,17 @@ namespace GimxCockpit.Core
         public bool AutoRestart = true;
         public bool ShowForceFeedback = true;
         public int RestartDelaySeconds = 3;
+        public string Ps5Ip = "";                 // for GT7 telemetry (optional)
+        public bool TelemetryEnrichFfb = false;   // enrich force feedback with telemetry (stage 3)
+        public double FfbStrength = 0.35;         // overall strength of the telemetry effects (0..1)
+        // per-effect strength multipliers (0..2, 1 = neutral)
+        public double FfbGainEngine = 1.0;
+        public double FfbGainRev = 1.0;
+        public double FfbGainSpin = 1.0;
+        public double FfbGainLock = 1.0;
+        public double FfbGainKerb = 1.0;
+        public double FfbGainShift = 1.0;
+        public InputRef FfbToggleButton;           // wheel button that toggles the telemetry effects, null = none
         public InputRef ReconnectButton;   // wheel button that restarts GIMX (held ~1 s), null = none
 
         public string FilePath { get; private set; }
@@ -43,12 +54,30 @@ namespace GimxCockpit.Core
                     case "auto_restart": s.AutoRestart = v == "1"; break;
                     case "show_force_feedback": s.ShowForceFeedback = v == "1"; break;
                     case "reconnect_button": s.ReconnectButton = ParseRef(v); break;
+                    case "ps5_ip": s.Ps5Ip = v; break;
+                    case "telemetry_enrich_ffb": s.TelemetryEnrichFfb = v == "1"; break;
+                    case "ffb_toggle_button": s.FfbToggleButton = ParseRef(v); break;
+                    case "ffb_strength":
+                        double fs; if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out fs)) s.FfbStrength = Math.Max(0, Math.Min(1, fs));
+                        break;
+                    case "ffb_gain_engine": s.FfbGainEngine = ParseGain(v); break;
+                    case "ffb_gain_rev": s.FfbGainRev = ParseGain(v); break;
+                    case "ffb_gain_spin": s.FfbGainSpin = ParseGain(v); break;
+                    case "ffb_gain_lock": s.FfbGainLock = ParseGain(v); break;
+                    case "ffb_gain_kerb": s.FfbGainKerb = ParseGain(v); break;
+                    case "ffb_gain_shift": s.FfbGainShift = ParseGain(v); break;
                     case "restart_delay":
                         int d; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out d)) s.RestartDelaySeconds = Math.Max(1, Math.Min(60, d));
                         break;
                 }
             }
             return s;
+        }
+
+        static double ParseGain(string v)
+        {
+            double g;
+            return double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out g) ? Math.Max(0, Math.Min(2, g)) : 1.0;
         }
 
         // "deviceId|index|device name"
@@ -80,6 +109,16 @@ namespace GimxCockpit.Core
                 "show_force_feedback=" + (ShowForceFeedback ? "1" : "0"),
                 "restart_delay=" + RestartDelaySeconds.ToString(CultureInfo.InvariantCulture),
                 "reconnect_button=" + FormatRef(ReconnectButton),
+                "ps5_ip=" + Ps5Ip,
+                "telemetry_enrich_ffb=" + (TelemetryEnrichFfb ? "1" : "0"),
+                "ffb_toggle_button=" + FormatRef(FfbToggleButton),
+                "ffb_strength=" + FfbStrength.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_engine=" + FfbGainEngine.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_rev=" + FfbGainRev.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_spin=" + FfbGainSpin.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_lock=" + FfbGainLock.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_kerb=" + FfbGainKerb.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_shift=" + FfbGainShift.ToString("0.00", CultureInfo.InvariantCulture),
             };
             File.WriteAllLines(FilePath, lines);
         }

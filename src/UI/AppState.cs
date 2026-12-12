@@ -12,6 +12,27 @@ namespace GimxCockpit.UI
         public InputManager Input = new InputManager();
         public GimxRunner Runner = new GimxRunner();
 
+        public TelemetryService Telemetry;
+
+        /// <summary>Create and start the app-wide telemetry/FFB service once Settings is set.</summary>
+        public void StartServices()
+        {
+            if (Telemetry == null)
+            {
+                Telemetry = new TelemetryService(Settings, delegate { return GimxRunning; });
+                Telemetry.Start();
+            }
+        }
+
+        /// <summary>Current raw value of an emulated control (button/axis) as GIMX reports it; 0 if unknown.</summary>
+        public int EmulatedButton(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return 0;
+            var axes = EmulatedAxes;   // replaced wholesale by the log reader; a stale read is harmless
+            int v;
+            return axes != null && axes.TryGetValue(name, out v) ? v : 0;
+        }
+
         public GimxProfile Profile;
         public bool ProfileDirty;
         public event Action ProfileChanged;   // another profile was loaded / created

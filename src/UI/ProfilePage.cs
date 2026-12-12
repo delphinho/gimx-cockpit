@@ -410,6 +410,7 @@ namespace GimxCockpit.UI
             var m = app.Profile == null ? new Dictionary<string, InputRef>() : new Dictionary<string, InputRef>(app.Profile.Buttons);
             if (app.Profile != null && app.Profile.PsCombo != null) m[WheelMapControl.PsComboId] = app.Profile.PsCombo;
             if (app.Settings.ReconnectButton != null) m[WheelMapControl.ReconnectId] = app.Settings.ReconnectButton;
+            if (app.Settings.FfbToggleButton != null) m[WheelMapControl.FfbToggleId] = app.Settings.FfbToggleButton;
             return m;
         }
 
@@ -441,6 +442,7 @@ namespace GimxCockpit.UI
         {
             if (id == WheelMapControl.PsComboId) return "PS (Select+Start)";
             if (id == WheelMapControl.ReconnectId) return "Reconnect (hold 1 s while GIMX runs)";
+            if (id == WheelMapControl.FfbToggleId) return "Telemetry FFB on/off";
             var kv = app.Wheel.Buttons.FirstOrDefault(b => b.Key == id);
             return kv.Value ?? id;
         }
@@ -475,8 +477,14 @@ namespace GimxCockpit.UI
                 app.Settings.ReconnectButton = target == WheelMapControl.ReconnectId ? physical.Clone() : null;
                 app.Settings.Save();
             }
+            if (GimxProfile.Same(app.Settings.FfbToggleButton, physical) || target == WheelMapControl.FfbToggleId)
+            {
+                // the telemetry-FFB toggle is also a GIMX Cockpit setting, not part of the GIMX profile
+                app.Settings.FfbToggleButton = target == WheelMapControl.FfbToggleId ? physical.Clone() : null;
+                app.Settings.Save();
+            }
             if (target == WheelMapControl.PsComboId) app.Profile.PsCombo = physical.Clone();
-            else if (target != WheelMapControl.ReconnectId) app.Profile.Buttons[target] = physical.Clone();
+            else if (target != WheelMapControl.ReconnectId && target != WheelMapControl.FfbToggleId) app.Profile.Buttons[target] = physical.Clone();
             app.MarkEdited();
             blocked.Text = "\"" + LabelOf(target) + "\" ← " + AppState.Describe(physical, false);
             blocked.ForeColor = Theme.Ok;
@@ -486,11 +494,14 @@ namespace GimxCockpit.UI
         {
             if (app.Profile == null) return;
             bool isCombo = id == WheelMapControl.PsComboId, isReconnect = id == WheelMapControl.ReconnectId;
-            if (isReconnect ? app.Settings.ReconnectButton == null : isCombo ? app.Profile.PsCombo == null : !app.Profile.Buttons.ContainsKey(id)) return;
+            bool isFfb = id == WheelMapControl.FfbToggleId;
+            if (isReconnect ? app.Settings.ReconnectButton == null : isFfb ? app.Settings.FfbToggleButton == null
+                    : isCombo ? app.Profile.PsCombo == null : !app.Profile.Buttons.ContainsKey(id)) return;
             var menu = new ContextMenu();
             menu.MenuItems.Add("Remove assignment of \"" + LabelOf(id) + "\"", (s, e) =>
             {
                 if (isReconnect) { app.Settings.ReconnectButton = null; app.Settings.Save(); RefreshMap(); return; }
+                if (isFfb) { app.Settings.FfbToggleButton = null; app.Settings.Save(); RefreshMap(); return; }
                 if (isCombo) app.Profile.PsCombo = null; else app.Profile.Buttons.Remove(id);
                 app.MarkEdited(); RefreshMap();
             });

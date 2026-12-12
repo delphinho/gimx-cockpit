@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Threading;
 using System.Windows.Forms;
 using GimxCockpit.Core;
 
@@ -13,6 +14,8 @@ namespace GimxCockpit.UI
         readonly TextBox exeBox = new TextBox { Width = 460 };
         readonly TextBox dirBox = new TextBox { Width = 460 };
         readonly NumericUpDown delay = new NumericUpDown { Minimum = 1, Maximum = 60, Width = 70 };
+        readonly TextBox ps5Box = new TextBox { Width = 200 };
+        readonly Label ps5State = Theme.MakeLabel("", Theme.Small);
         readonly Label exeState = Theme.MakeLabel("", Theme.Small);
         readonly Label dirState = Theme.MakeLabel("", Theme.Small);
         public event Action PathsChanged;
@@ -28,7 +31,7 @@ namespace GimxCockpit.UI
             var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Panel, AutoScroll = true };
             card.Controls.Add(flow);
             Controls.Add(card);
-            foreach (Control c in new Control[] { exeBox, dirBox, delay }) Theme.Style(c);
+            foreach (Control c in new Control[] { exeBox, dirBox, delay, ps5Box }) Theme.Style(c);
 
             flow.Controls.Add(Theme.MakeLabel("GIMX program (gimx.exe)", Theme.Bold));
             flow.Controls.Add(Row(exeBox, "Browse …", () =>
@@ -52,6 +55,12 @@ namespace GimxCockpit.UI
             flow.Controls.Add(delay);
             flow.Controls.Add(Spacer());
 
+            flow.Controls.Add(Theme.MakeLabel("PlayStation 5 IP address (for the GT7 Telemetry tab, optional)", Theme.Bold));
+            flow.Controls.Add(Row(ps5Box, "Detect", () => SearchPs5()));
+            flow.Controls.Add(ps5State);
+            flow.Controls.Add(Theme.MakeLabel("Switch on the PS5 (a menu is fine), then press Detect. The address is saved and reused \u2013 press Detect again to search anew, or type the IP by hand.\nPC and PS5 must be on the same network.", Theme.Small, Theme.Muted));
+            flow.Controls.Add(Spacer());
+
 
             var about = Theme.MakeLabel(
                 "GIMX Cockpit runs gimx.exe in the background and shows all its messages in the log.\n" +
@@ -64,8 +73,10 @@ namespace GimxCockpit.UI
             exeBox.Text = app.GimxExe;
             dirBox.Text = app.ConfigDir;
             delay.Value = Math.Max(1, Math.Min(60, app.Settings.RestartDelaySeconds));
+            ps5Box.Text = app.Settings.Ps5Ip;
             exeBox.TextChanged += (s, e) => Apply();
             delay.ValueChanged += (s, e) => Apply();
+            ps5Box.TextChanged += (s, e) => Apply();
             Validate_();
         }
 
@@ -80,11 +91,48 @@ namespace GimxCockpit.UI
             return p;
         }
 
+        void SearchPs5()
+        {
+            ps5State.ForeColor = Theme.Muted;
+            ps5State.Text = "Searching for a PlayStation on your network …";
+            var t = new Thread(delegate ()
+            {
+                string ip = null, label = null;
+                var consoles = PlayStationFinder.Discover(2500);   // works whenever the console is on, menu included
+                if (consoles.Count > 0)
+                {
+                    ip = consoles[0].Ip;
+                    label = "Found " + consoles[0].ToString();
+                    if (consoles.Count > 1) label += " (and " + (consoles.Count - 1) + " more)";
+                }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (ip != null)
+                        {
+                            ps5Box.Text = ip;              // TextChanged -> Apply() saves it
+                            ps5State.ForeColor = Theme.Ok;
+                            ps5State.Text = label;
+                        }
+                        else
+                        {
+                            ps5State.ForeColor = Theme.Warn;
+                            ps5State.Text = "No PlayStation found. Make sure it is switched on and on the same network, then press Detect again – or type the IP by hand.";
+                        }
+                    });
+                }
+                catch (Exception) { }
+            }) { IsBackground = true, Name = "ps5-search" };
+            t.Start();
+        }
+
         void Apply()
         {
             app.Settings.GimxExe = exeBox.Text.Trim();
             app.Settings.RestartDelaySeconds = (int)delay.Value;
             app.Runner.RestartDelaySeconds = (int)delay.Value;
+            app.Settings.Ps5Ip = ps5Box.Text.Trim();
             app.Settings.Save();
             Validate_();
             if (PathsChanged != null) PathsChanged();
@@ -99,7 +147,8 @@ namespace GimxCockpit.UI
                           : "✓ found (original GIMX – steering range scaling and wheel reconnect are not available)";
             exeState.ForeColor = exeOk ? Theme.Ok : Theme.Error;
             bool dirOk = Directory.Exists(dirBox.Text.Trim());
-            dirState.Text = dirOk ? "✓ " + GimxPaths.ListProfiles(dirBox.Text.Trim()).Length + " profiles" : "The folder does not exist yet – it is created when you first save";
+            int profileCount = dirOk ? GimxPaths.ListProfiles(dirBox.Text.Trim()).Length : 0;
+            dirState.Text = dirOk ? "✓ " + profileCount + (profileCount == 1 ? " profile" : " profiles") : "The folder does not exist yet – it is created when you first save";
             dirState.ForeColor = dirOk ? Theme.Ok : Theme.Warn;
         }
     }
