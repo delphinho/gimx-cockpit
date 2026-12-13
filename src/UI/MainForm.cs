@@ -10,21 +10,35 @@ namespace GimxCockpit.UI
     sealed class MainForm : Form
     {
         readonly AppState app;
-        readonly StatusPill status = new StatusPill();
-        readonly FlatButton startStop = new FlatButton("▶  Start", Theme.Ok) { Width = 150, Height = 40 };
+        readonly FlatButton startStop = new FlatButton("▶  Start GIMX", Theme.Ok) { Width = 170, Height = 42 };
         readonly Panel content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Back };
         readonly DrivePage drive;
         readonly ProfilePage profile;
         readonly LogPage log;
-        readonly TelemetryPage telemetry;
+        readonly DashboardPage dashboard;
+        readonly FfbPage ffbPage;
+        readonly LedsPage ledsPage;
         readonly SettingsPage settings;
-        readonly NavTab[] tabs;
+        readonly SideNav nav = new SideNav { Dock = DockStyle.Fill };
+        readonly StatusBlock statusBlock = new StatusBlock { Dock = DockStyle.Bottom, Height = 132 };
+        readonly Label pageTitle = new Label { AutoSize = true, Font = Theme.PageTitle, ForeColor = Theme.Text, BackColor = Theme.Back };
+        readonly Label pageSub = new Label { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, BackColor = Theme.Back, UseMnemonic = false };
+        static readonly string[] PageNames = { "Drive", "Dashboard", "GT7 FFB", "Wheel LEDs", "Settings", "Log" };
+        static readonly string[] PageSubs = {
+            "Start GIMX and see your wheel and pedals live.",
+            "Live data from Gran Turismo 7.",
+            "Force-feedback effects from GT7's telemetry, added to the steering force.",
+            "The LEDs and display of a Fanatec wheel on this PC.",
+            "Your GIMX profile, the connection and the app.",
+            "Everything GIMX and GIMX Cockpit report." };
+        const int PDrive = 0, PDashboard = 1, PFfb = 2, PLeds = 3, PSettings = 4, PLog = 5;
         readonly Control[] pages;
         readonly Timer timer = new Timer { Interval = 33 };
         readonly Label inputWarning = Theme.MakeLabel("", Theme.Small, Theme.Warn);
         readonly LinkLabel updateLink = new LinkLabel { AutoSize = true, Visible = false, Font = Theme.Bold, LinkColor = Theme.Accent,
-                                                         ActiveLinkColor = Theme.Text, VisitedLinkColor = Theme.Accent, BackColor = Color.Transparent };
+                                                         ActiveLinkColor = Theme.Text, VisitedLinkColor = Theme.Accent, BackColor = Theme.Back };
         string updateUrl;
+        int statusTick;
 
         public MainForm(AppState state, string startupNote)
         {
@@ -33,19 +47,26 @@ namespace GimxCockpit.UI
             BackColor = Theme.Back;
             ForeColor = Theme.Text;
             Font = Theme.Body;
-            ClientSize = new Size(1320, 860);
-            MinimumSize = new Size(1080, 720);
+            ClientSize = new Size(1440, 900);
+            MinimumSize = new Size(1180, 760);
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
 
-            // header
-            var header = new Panel { Dock = DockStyle.Top, Height = 66, BackColor = Theme.Back };
-            var title = Theme.MakeLabel("GIMX Cockpit", Theme.Title);
-            title.Location = new Point(20, 16);
-            status.Location = new Point(210, 19);
+            // side menu with the status of GIMX, GT7 and the wheel at the bottom
+            var side = new Panel { Dock = DockStyle.Left, Width = 220, BackColor = Theme.Side, Padding = new Padding(0, 0, 1, 0) };
+            side.Paint += (s, e) => { using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, side.Width - 1, 0, side.Width - 1, side.Height); };
+            var statusHost = new Panel { Dock = DockStyle.Bottom, Height = 150, BackColor = Theme.Side, Padding = new Padding(12, 0, 12, 18) };
+            statusHost.Controls.Add(statusBlock);
+            side.Controls.Add(nav);
+            side.Controls.Add(statusHost);
+            nav.Items.AddRange(PageNames);
+
+            // top bar: page title, update notice, input warning, Start/Stop
+            var header = new Panel { Dock = DockStyle.Top, Height = 84, BackColor = Theme.Back };
+            pageTitle.Location = new Point(24, 16);
+            pageSub.Location = new Point(26, 50);
             inputWarning.AutoSize = true;
-            header.Controls.AddRange(new Control[] { title, status, startStop, inputWarning, updateLink });
-            updateLink.Location = new Point(460, 25);
+            header.Controls.AddRange(new Control[] { pageTitle, pageSub, startStop, inputWarning, updateLink });
             updateLink.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(updateUrl ?? UpdateCheck.ReleasesPage); } catch (Exception) { } };
             Shown += (s, e) =>
             {
@@ -58,40 +79,31 @@ namespace GimxCockpit.UI
                         {
                             updateUrl = url;
                             updateLink.Text = "GIMX Cockpit " + ver + " is available – download";
-                            updateLink.Location = new Point(460, 25);
                             updateLink.Visible = true;
+                            LayoutHeader(header);
                         }));
                     }
                     catch (Exception) { }
                 });
             };
-            header.Resize += (s, e) =>
-            {
-                startStop.Location = new Point(header.Width - startStop.Width - 20, 13);
-                inputWarning.Location = new Point(startStop.Left - inputWarning.Width - 16, 25);
-            };
-
-            // navigation
-            var nav = new Panel { Dock = DockStyle.Top, Height = 42, BackColor = Theme.Back };
-            tabs = new[] { new NavTab("Drive"), new NavTab("Profile"), new NavTab("GT7 Telemetry"), new NavTab("Log"), new NavTab("Settings") };
-            int x = 10;
-            foreach (var t in tabs) { t.Location = new Point(x, 0); x += t.Width; nav.Controls.Add(t); }
-            var line = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Border };
-            nav.Controls.Add(line);
+            header.Resize += (s, e) => LayoutHeader(header);
 
             drive = new DrivePage(app);
             profile = new ProfilePage(app);
             log = new LogPage(app);
-            telemetry = new TelemetryPage(app);
-            settings = new SettingsPage(app);
-            pages = new Control[] { drive, profile, telemetry, log, settings };
+            dashboard = new DashboardPage(app);
+            ffbPage = new FfbPage(app);
+            ledsPage = new LedsPage(app);
+            settings = new SettingsPage(app, profile);
+            pages = new Control[] { drive, dashboard, ffbPage, ledsPage, settings, log };
             foreach (var p in pages) { p.Visible = false; content.Controls.Add(p); }
 
             Controls.Add(content);
-            Controls.Add(nav);
             Controls.Add(header);
+            Controls.Add(side);
 
-            for (int i = 0; i < tabs.Length; i++) { int k = i; tabs[i].Click += (s, e) => ShowPage(k); }
+            nav.ItemClicked += i => ShowPage(i);
+            dashboard.GoToFfb += () => ShowPage(PFfb);
             startStop.Click += (s, e) => { if (app.GimxRunning) StopGimx(); else StartGimx(); };
             settings.PathsChanged += () => drive.FillProfiles();
 
@@ -108,7 +120,15 @@ namespace GimxCockpit.UI
             if (!string.IsNullOrEmpty(startupNote)) app.AddLog(startupNote, LineKind.Warning);
 
             OnState(RunnerState.Stopped);
-            ShowPage(File.Exists(app.GimxExe) ? (app.Profile == null ? 1 : 0) : 4);
+            ShowPage(File.Exists(app.GimxExe) && app.Profile != null ? PDrive : PSettings);
+        }
+
+        void LayoutHeader(Panel header)
+        {
+            startStop.Location = new Point(header.Width - startStop.Width - 24, 20);
+            inputWarning.Location = new Point(startStop.Left - inputWarning.Width - 16, 34);
+            int right = (inputWarning.Text.Length > 0 ? inputWarning.Left : startStop.Left) - 20;
+            updateLink.Location = new Point(Math.Max(pageTitle.Right + 30, right - updateLink.Width), 33);
         }
 
         void Ui(Action a)
@@ -119,11 +139,13 @@ namespace GimxCockpit.UI
 
         void ShowPage(int index)
         {
-            for (int i = 0; i < pages.Length; i++)
-            {
-                tabs[i].Selected = i == index; tabs[i].Invalidate();
-                pages[i].Visible = i == index;
-            }
+            nav.Select(index);
+            pageTitle.Text = PageNames[index];
+            pageSub.Text = PageSubs[index];
+            // the telemetry pages need GT7's data while they are shown
+            if (app.Telemetry != null) app.Telemetry.DisplayWanted = index == PDashboard || index == PFfb || index == PLeds;
+            for (int i = 0; i < pages.Length; i++) if (i != index) pages[i].Visible = false;
+            pages[index].Visible = true;
         }
 
         void OnLine(GimxLine l)
@@ -152,24 +174,24 @@ namespace GimxCockpit.UI
             switch (s)
             {
                 case RunnerState.Stopped:
-                    status.Set("Stopped", Theme.Muted);
-                    startStop.Text = "▶  Start"; startStop.Fill = Theme.Ok; startStop.HoverFill = ControlPaint.Light(Theme.Ok, 0.15f);
+                    statusBlock.Set(0, "Stopped", Theme.Muted);
+                    startStop.Text = "▶  Start GIMX"; startStop.Fill = Color.FromArgb(34, 160, 84); startStop.HoverFill = Color.FromArgb(44, 180, 98);
                     app.EmulatedAxes = new System.Collections.Generic.Dictionary<string, int>();
                     app.ConstantForce = null;
                     app.Input.Resume();
                     profile.OnDevicesChanged();
                     break;
-                case RunnerState.Starting: status.Set("Starting …", Theme.Warn); break;
+                case RunnerState.Starting: statusBlock.Set(0, "Starting …", Theme.Warn); break;
                 case RunnerState.Running:
-                    status.Set("Running", Theme.Ok);
+                    statusBlock.Set(0, "Running", Theme.Ok);
                     watchFrom = DateTime.Now.AddSeconds(2);   // let gimx open the wheel first
                     break;
-                case RunnerState.WaitingForRestart: status.Set("Interrupted – restarting", Theme.Warn); break;
-                case RunnerState.Stopping: status.Set("Stopping …", Theme.Warn); break;
+                case RunnerState.WaitingForRestart: statusBlock.Set(0, "Restarting", Theme.Warn); break;
+                case RunnerState.Stopping: statusBlock.Set(0, "Stopping …", Theme.Warn); break;
             }
             if (s != RunnerState.Stopped)
             {
-                startStop.Text = "■  Stop"; startStop.Fill = Theme.Error; startStop.HoverFill = ControlPaint.Light(Theme.Error, 0.15f);
+                startStop.Text = "■  Stop GIMX"; startStop.Fill = Theme.Danger; startStop.HoverFill = ControlPaint.Light(Theme.Danger, 0.15f);
             }
             startStop.Invalidate();
             bool running = s != RunnerState.Stopped;
@@ -183,18 +205,18 @@ namespace GimxCockpit.UI
             if (!File.Exists(exe))
             {
                 MessageBox.Show(this, "gimx.exe was not found. Please set it under \"Settings\".", "GIMX Cockpit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                ShowPage(4); return;
+                ShowPage(PSettings); return;
             }
             if (app.Profile == null)
             {
-                MessageBox.Show(this, "Please choose or create a profile first.", "GIMX Cockpit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                ShowPage(1); return;
+                MessageBox.Show(this, "Please choose or create a profile first (Settings).", "GIMX Cockpit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ShowPage(PSettings); return;
             }
             string port = drive.SelectedPort;
             if (string.IsNullOrEmpty(port))
             {
                 MessageBox.Show(this, "No COM port found for the GIMX adapter. Is the adapter plugged in?", "GIMX Cockpit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                ShowPage(0); return;
+                ShowPage(PDrive); return;
             }
             profile.CommitPendingEdits();
             if (app.ProfileDirty)
@@ -286,6 +308,20 @@ namespace GimxCockpit.UI
             drive.Tick();
             profile.Tick();
             log.Tick();
+            if (++statusTick % 15 == 0) UpdateStatusBlock();
+        }
+
+        // GT7 and wheel lines of the status block (GIMX's line follows the runner's state)
+        void UpdateStatusBlock()
+        {
+            var tel = app.Telemetry;
+            if (tel == null) return;
+            if (string.IsNullOrEmpty(app.Settings.Ps5Ip)) statusBlock.Set(1, "No PS5 IP", Theme.Muted);
+            else if (tel.Rx.Running && tel.Rx.Connected) statusBlock.Set(1, tel.Rx.PacketsPerSecond + " Hz", Theme.Ok);
+            else if (tel.Rx.Running) statusBlock.Set(1, "Waiting", Theme.Warn);
+            else statusBlock.Set(1, "Off", Theme.Muted);
+            bool ledsOn = app.Settings.WheelShiftLights || app.Settings.Leds.AnySideOn || app.Settings.Leds.Gear;
+            statusBlock.Set(2, tel.LedFound ? "Fanatec" : ledsOn ? "Not found" : "Off", tel.LedFound ? Theme.Ok : Theme.Muted);
         }
 
         public static bool ConfirmDiscard(IWin32Window owner, AppState app)

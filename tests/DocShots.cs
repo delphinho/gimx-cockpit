@@ -48,13 +48,18 @@ static class DocShots
         Console.WriteLine("screenshot " + file);
     }
 
+    // shows a page by its place in the side menu: 0 Drive, 1 Dashboard, 2 GT7 FFB, 3 Wheel LEDs, 4 Settings, 5 Log
     static void ClickTab(Form form, int index)
     {
-        var tabs = new System.Collections.Generic.List<Control>();
-        Action<Control> collect = null;
-        collect = c => { if (c.GetType().Name == "NavTab") tabs.Add(c); foreach (Control k in c.Controls) collect(k); };
-        collect(form);
-        typeof(Control).GetMethod("OnClick", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(tabs[index], new object[] { EventArgs.Empty });
+        typeof(MainForm).GetMethod("ShowPage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(form, new object[] { index });
+    }
+
+    static Control FindCard(Control root, string heading)
+    {
+        var c = root as Card;
+        if (c != null && c.Heading == heading) return c;
+        foreach (Control k in root.Controls) { var r = FindCard(k, heading); if (r != null) return r; }
+        return null;
     }
 
     static Control FindType(Control root, string typeName)
@@ -116,9 +121,14 @@ static class DocShots
             Wait(800);
             Func<Rectangle> client = () => form.RectangleToScreen(form.ClientRectangle);
 
-            ClickTab(form, 1);          // the profile, before GIMX runs (buttons can only be assigned then)
+            Func<string, ScrollableControl> scrollOf = pageName => (ScrollableControl)FindType(FindType(form, pageName), "ScrollPage");
+
+            ClickTab(form, 4);          // Settings with the profile, before GIMX runs (buttons can only be assigned then)
+            int normalHeight = form.Height;
+            form.Height = 1090;         // the whole profile without scrolling
             Wait(1500);
             Shot("profile.png", client());
+            form.Height = normalHeight;
 
             form.GetType().GetMethod("StartGimx", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(form, null);
             Wait(3000);
@@ -126,15 +136,20 @@ static class DocShots
             Wait(1200);
             Shot("drive.png", client());
 
-            form.Height += 230;         // taller, so that all effect sliders fit
+            ClickTab(form, 1);
+            Wait(5000);
+            Shot("dashboard.png", client());
+
             ClickTab(form, 2);
-            Wait(3000);
-            Shot("telemetry.png", client());
-            var tpage = FindType(form, "TelemetryPage");
-            var card = (Control)tpage.GetType().GetField("carCard", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(tpage);
-            var cr = card.RectangleToScreen(card.ClientRectangle); cr.Inflate(8, 8);
+            Wait(1500);
+            Shot("gt7-ffb.png", client());
+            var carCard = FindCard(FindType(form, "FfbPage"), "Settings for");
+            var cr = carCard.RectangleToScreen(carCard.ClientRectangle); cr.Inflate(6, 6);
             Shot("car-settings.png", cr);
-            form.Height -= 230;
+
+            ClickTab(form, 3);
+            Wait(1500);
+            Shot("wheel-leds.png", client());
 
             ClickTab(form, 4);
             Wait(600);
@@ -148,7 +163,8 @@ static class DocShots
             var dirState = (Label)page.GetType().GetField("dirState", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(page);
             exeState.Text = "\u2713 improved gimx.exe included with GIMX Cockpit"; exeState.ForeColor = Theme.Ok;
             dirState.Text = "\u2713 1 profile"; dirState.ForeColor = Theme.Ok;
-            Wait(400);
+            scrollOf("SettingsPage").AutoScrollPosition = new Point(0, 5000);
+            Wait(600);
             Shot("settings.png", client());
 
             app.Runner.Stop();

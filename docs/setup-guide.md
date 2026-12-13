@@ -60,7 +60,7 @@ GIMX Cockpit finds the included `gimx.exe` by itself. Profiles are stored where 
 
 ## 4. Create a profile
 
-Open the **Profile** tab.
+Open **Settings** in the menu on the left. The framed part at the top is your GIMX profile.
 
 1. Click **New …**, enter a name (for example *Simucube PS5*) and confirm with **OK**.
 2. Under **Emulated wheel** choose the wheel GIMX pretends to be.
@@ -167,9 +167,9 @@ if you start GIMX with unsaved changes, GIMX Cockpit asks whether to save first.
 
 ## 10. Connect and drive
 
-Open the **Drive** tab.
+Open **Drive** in the menu on the left.
 
-![Drive tab](screenshots/drive.png)
+![Drive](screenshots/drive.png)
 
 1. **Profile:** choose your profile.
 2. **GIMX adapter:** choose the COM port of the adapter (step 2). The ↻ button scans again.
@@ -200,16 +200,16 @@ For other problems see *Troubleshooting* in the [README](../README.md#troublesho
 ## 12. Optional: GT7 telemetry effects
 
 In Gran Turismo 7, GIMX Cockpit can add extra effects to your wheel: engine vibration, rev limiter,
-wheelspin, lock-up, kerbs and bumps, and gear shifts.
+wheelspin, lock-up, kerbs and bumps, gear shifts and impacts. The **Dashboard** shows GT7's live data.
 
 1. Switch on the PS5. PC and PS5 must be on the same network.
-2. *Settings* → **Detect**. The PS5's address is filled in and saved.
-3. Open the **GT7 Telemetry** tab and switch on **Enrich FFB with telemetry**. Set **Strength** low
+2. *Settings* → *Connection* → **Detect**. The PS5's address is filled in and saved.
+3. Open **GT7 FFB** and switch on **Telemetry effects**. Set **Overall strength** low
    (for example 20–35 %), especially with a strong wheel base.
 4. With GIMX running, press **Test vibration**: you should feel a gentle hum. Press it again to stop.
 5. Drive. Tune the single effects with their sliders; switch everything off with the **FFB** button on your wheel.
 
-![GT7 Telemetry tab](screenshots/telemetry.png)
+![GT7 FFB](screenshots/gt7-ffb.png)
 
 If Windows asks whether GIMX Cockpit may use the network, allow it for private networks. All details:
-[What GIMX Cockpit can do](features.md#4-gt7-telemetry-tab).
+[What GIMX Cockpit can do](features.md#4-gt7-ffb).

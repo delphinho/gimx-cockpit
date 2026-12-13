@@ -8,7 +8,7 @@ using GimxCockpit.Core;
 
 namespace GimxCockpit.UI
 {
-    /// <summary>"Profile" page: wheel, pedals, force feedback and graphical button mapping.</summary>
+    /// <summary>The GIMX profile (part of the Settings page): wheel, pedals, force feedback and graphical button mapping.</summary>
     sealed class ProfilePage : UserControl
     {
         readonly AppState app;
@@ -19,10 +19,10 @@ namespace GimxCockpit.UI
         readonly Label hint = Theme.MakeLabel("", Theme.Bold);
         readonly Label blocked = Theme.MakeLabel("", Theme.Small, Theme.Warn);
         readonly ComboBox ffbDevice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
-        readonly CheckBox ffbInvert = new CheckBox { Text = "Invert force direction", AutoSize = true };
+        readonly CheckBox ffbInvert = new ToggleSwitch { Text = "Invert force direction", AutoSize = true };
         readonly NumericUpDown wheelRange = new NumericUpDown { Minimum = 0, Maximum = 3600, Increment = 10, Width = 90 };
-        readonly Dictionary<string, TrackBar> gains = new Dictionary<string, TrackBar>();
-        readonly Dictionary<string, Label> gainLabels = new Dictionary<string, Label>();
+        readonly Dictionary<string, FlatSlider> gains = new Dictionary<string, FlatSlider>();
+        readonly Dictionary<string, TextBox> gainLabels = new Dictionary<string, TextBox>();
         bool loading;
 
         // mapping state
@@ -84,7 +84,7 @@ namespace GimxCockpit.UI
             // --- right column: buttons (top) and force feedback (bottom) ---
             var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Theme.Back, Margin = new Padding(10, 0, 0, 0) };
             right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            right.RowStyles.Add(new RowStyle(SizeType.Absolute, 222));
+            right.RowStyles.Add(new RowStyle(SizeType.Absolute, 272));
             grid.Controls.Add(right, 1, 1);
 
             var ffbCard = new Card("Force Feedback") { Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
@@ -128,7 +128,8 @@ namespace GimxCockpit.UI
             var rl = Theme.MakeLabel("Wheel base range (degrees):", Theme.Body); rl.Margin = new Padding(0, 4, 6, 0);
             rangeRow.Controls.Add(rl); rangeRow.Controls.Add(wheelRange);
             ffbFlow.Controls.Add(rangeRow);
-            var rangeHint = Theme.MakeLabel("Same value as in your Simucube profile: 1:1 up to this range,\nstretched to full lock when the car needs more. 0 = off.", Theme.Small, Theme.Muted);
+            var rangeHint = Theme.MakeLabel("Same value as in your Simucube profile: 1:1 up to this range, stretched to full lock when the car needs more. 0 = off.", Theme.Small, Theme.Muted);
+            rangeHint.MaximumSize = new Size(300, 0);
             ffbFlow.Controls.Add(rangeHint);
             ffbFlow.Controls.Add(ffbInvert);
             // same names as in the GIMX config file and gimx-config
@@ -211,7 +212,7 @@ namespace GimxCockpit.UI
             var row = new AxisRow { Bar = bar, Source = source, Assign = assign };
             if (which == 0)
             {
-                row.Invert = new CheckBox { Text = "Invert", AutoSize = true, Margin = new Padding(6, 12, 0, 0) };
+                row.Invert = new ToggleSwitch { Text = "Invert", AutoSize = true, Margin = new Padding(6, 10, 0, 0) };
                 Theme.Style(row.Invert);
                 panel.Controls.Add(row.Invert, 2, 0);
                 row.Invert.CheckedChanged += (s, e) => { if (!loading && row.Mapping != null) { row.Mapping.Invert = row.Invert.Checked; app.MarkEdited(); } };
@@ -234,15 +235,22 @@ namespace GimxCockpit.UI
 
         Control BuildGain(string key, string caption, string explanation)
         {
-            var p = new TableLayoutPanel { Width = 360, Height = 40, ColumnCount = 3, BackColor = Theme.Panel, Margin = new Padding(0, 2, 0, 0) };
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 54));
-            var l = Theme.MakeLabel(caption, Theme.Body); l.Margin = new Padding(0, 9, 0, 0);
+            // caption, slider, value: laid out by hand (fills the width it gets)
+            var p = new Panel { Width = 360, Height = 40, BackColor = Theme.Panel, Margin = new Padding(0, 2, 0, 0) };
+            var l = Theme.MakeLabel(caption, Theme.Body); l.Location = new Point(0, 10);
             gainTips.SetToolTip(l, explanation + " (\"" + key + "\" in the GIMX file)");
-            var tb = new TrackBar { Minimum = 0, Maximum = 200, TickFrequency = 25, SmallChange = 5, LargeChange = 10, Dock = DockStyle.Fill, BackColor = Theme.Panel, AutoSize = false, Height = 32 };
-            var v = Theme.MakeLabel("100 %", Theme.Bold); v.Margin = new Padding(0, 9, 0, 0);
-            p.Controls.Add(l, 0, 0); p.Controls.Add(tb, 1, 0); p.Controls.Add(v, 2, 0);
+            var tb = new FlatSlider { Minimum = 0, Maximum = 200, Mark = 100, Height = 32 };
+            var v = FineSlider.Attach(tb, null);   // the slider's ValueChanged below does the rest
+            var pctLabel = new Label { Text = "%", AutoSize = true, ForeColor = Theme.Muted, BackColor = Theme.Panel };
+            p.Controls.Add(l); p.Controls.Add(tb); p.Controls.Add(v); p.Controls.Add(pctLabel);
+            p.Resize += (s, e) =>
+            {
+                v.Location = new Point(p.Width - 66, 8);
+                pctLabel.Location = new Point(p.Width - 17, 11);
+                tb.SetBounds(116, 4, Math.Max(40, p.Width - 116 - 74), 32);
+            };
+            p.Width = 361; p.Width = 360;
+            p.ParentChanged += (s, e) => { if (p.Parent != null) { p.Parent.Resize += (s2, e2) => p.Width = Math.Max(240, p.Parent.ClientSize.Width - 8); p.Width = Math.Max(240, p.Parent.ClientSize.Width - 8); } };
             gains[key] = tb; gainLabels[key] = v;
             tb.ValueChanged += (s, e) =>
             {
@@ -258,7 +266,6 @@ namespace GimxCockpit.UI
         void ShowGain(string key)
         {
             var tb = gains[key]; var v = gainLabels[key];
-            v.Text = tb.Value + " %";
             v.ForeColor = tb.Value > 100 ? Theme.Warn : Theme.Text;
         }
 

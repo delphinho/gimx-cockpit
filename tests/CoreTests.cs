@@ -328,6 +328,29 @@ static class CoreTests
             T.Check(!gl.Gear && Display7.Demo(0.5) == "123" && Display7.Demo(1.1) == "R", "display: setting saved, test shows 123 then the gears");
         }
 
+        {
+            // lap times: running time from the lap counter, completed laps from GT7's last lap time, pause not counted
+            Func<int, int, int, int, Telemetry> lap = (ln, total, last, flags) => new Telemetry { Valid = true, Lap = ln, TotalLaps = total, LastLapMs = last, BestLapMs = last, Flags = flags };
+            var lt = new LapTimer();
+            lt.Update(true, lap(0, 3, -1, Telemetry.FlagOnTrack), 0);
+            T.Check(double.IsNaN(lt.Running(1)) && lt.Completed().Count == 0, "laps: nothing before the start");
+            lt.Update(true, lap(1, 3, -1, Telemetry.FlagOnTrack), 10);
+            lt.Update(true, lap(1, 3, -1, Telemetry.FlagOnTrack | Telemetry.FlagPaused), 20);
+            lt.Update(true, lap(1, 3, -1, Telemetry.FlagOnTrack | Telemetry.FlagPaused), 25);   // 5 s in pause
+            lt.Update(true, lap(1, 3, -1, Telemetry.FlagOnTrack), 30);
+            lt.Update(true, lap(1, 3, -1, Telemetry.FlagOnTrack), 40);
+            T.Check(Math.Abs(lt.Running(40) - 20) < 0.01, "laps: running time without the pause");
+            lt.Update(true, lap(2, 3, 91500, Telemetry.FlagOnTrack), 100);
+            lt.Update(true, lap(3, 3, 90200, Telemetry.FlagOnTrack), 190);
+            var done = lt.Completed();
+            T.Check(done.Count == 2 && done[0].Number == 2 && done[0].Ms == 90200 && done[1].Number == 1 && lt.BestMs() == 90200 && lt.CurrentLap == 3,
+                    "laps: completed laps newest first, best lap");
+            lt.Update(true, lap(3, 3, 89900, Telemetry.FlagOnTrack), 280);   // finish: GT7 keeps the counter on the last lap
+            T.Check(lt.Completed()[0].Number == 3 && lt.BestMs() == 89900, "laps: the last lap counts at the finish");
+            lt.Update(true, lap(0, 3, 89900, Telemetry.FlagOnTrack), 300);   // restart
+            T.Check(lt.Completed().Count == 0 && LapTimer.Format(92418) == "1:32.418", "laps: a restart clears the list; time format");
+        }
+
         Console.WriteLine(T.Fails == 0 ? "ALL CORE TESTS PASSED (" + T.Passes + ")" : T.Fails + " CORE TESTS FAILED");
         return T.Fails == 0 ? 0 : 1;
     }

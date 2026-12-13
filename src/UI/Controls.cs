@@ -9,7 +9,7 @@ namespace GimxCockpit.UI
     class FlatButton : Control
     {
         public Color Fill = Theme.PanelHi;
-        public Color HoverFill = Color.FromArgb(52, 58, 69);
+        public Color HoverFill = Color.FromArgb(38, 43, 54);
         bool hover, down;
 
         public FlatButton(string text, Color? fill = null)
@@ -44,9 +44,11 @@ namespace GimxCockpit.UI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Color c = !Enabled ? Color.FromArgb(38, 42, 50) : down ? ControlPaint.Dark(Fill, 0.05f) : hover ? HoverFill : Fill;
-            using (var p = Theme.Round(r, 6))
-            using (var b = new SolidBrush(c))
-                g.FillPath(b, p);
+            using (var p = Theme.Round(r, 9))
+            {
+                using (var b = new SolidBrush(c)) g.FillPath(b, p);
+                if (Fill == Theme.PanelHi) using (var pen = new Pen(Theme.Border)) g.DrawPath(pen, p);
+            }
             TextRenderer.DrawText(g, Text, Font, ClientRectangle, Enabled ? ForeColor : Theme.Muted,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
@@ -56,11 +58,12 @@ namespace GimxCockpit.UI
     class Card : Panel
     {
         public string Heading;
+        public Color Fill = Theme.Panel, Outline = Theme.Line, HeadingColor = Theme.Muted;
         public Card(string heading = null)
         {
             Heading = heading;
             BackColor = Theme.Back;
-            Padding = new Padding(16, heading == null ? 14 : 42, 16, 14);
+            Padding = new Padding(18, heading == null ? 16 : 40, 18, 16);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         }
 
@@ -68,11 +71,13 @@ namespace GimxCockpit.UI
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 10))
-            using (var b = new SolidBrush(Theme.Panel))
-                g.FillPath(b, p);
+            using (var p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 14))
+            {
+                using (var b = new SolidBrush(Fill)) g.FillPath(b, p);
+                using (var pen = new Pen(Outline)) g.DrawPath(pen, p);
+            }
             if (Heading != null)
-                TextRenderer.DrawText(g, Heading, Theme.Section, new Point(16, 13), Theme.Text);
+                TextRenderer.DrawText(g, Heading.ToUpperInvariant(), Theme.Cap, new Point(18, 15), HeadingColor);
         }
     }
 
@@ -84,6 +89,8 @@ namespace GimxCockpit.UI
         public Color BarColor = Theme.Accent;
         public string Caption = "";
         public string ValueText;
+        public bool Compact;          // one line: caption, bar, value (height ~20)
+        public int CaptionWidth = 110;
 
         public BarMeter()
         {
@@ -103,12 +110,13 @@ namespace GimxCockpit.UI
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (Compact) { PaintCompact(g); return; }
             TextRenderer.DrawText(g, Caption, Theme.Body, new Point(0, 0), Theme.Muted);
             string vt = ValueText ?? (Centered ? ((int)Math.Round(Value * 100)) + " %" : ((int)Math.Round(Value * 100)) + " %");
             var sz = TextRenderer.MeasureText(vt, Theme.Bold);
             TextRenderer.DrawText(g, vt, Theme.Bold, new Point(Width - sz.Width, 0), Theme.Text);
             var track = new RectangleF(0, 22, Width - 1, 14);
-            using (var p = Theme.Round(track, 7)) using (var b = new SolidBrush(Theme.PanelHi)) g.FillPath(b, p);
+            using (var p = Theme.Round(track, track.Height / 2)) using (var b = new SolidBrush(Theme.Border)) g.FillPath(b, p);
             double v = Math.Max(Centered ? -1 : 0, Math.Min(1, Value));
             RectangleF fill;
             if (Centered)
@@ -122,6 +130,19 @@ namespace GimxCockpit.UI
                 using (var p = Theme.Round(fill, 7)) using (var b = new SolidBrush(BarColor)) g.FillPath(b, p);
             if (Centered)
                 using (var pen = new Pen(Theme.Muted)) g.DrawLine(pen, track.X + track.Width / 2, track.Y - 2, track.X + track.Width / 2, track.Bottom + 2);
+        }
+
+        void PaintCompact(Graphics g)
+        {
+            int h = Height;
+            TextRenderer.DrawText(g, Caption, Theme.Body, new Rectangle(0, 0, CaptionWidth, h), Theme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            string vt = ValueText ?? ((int)Math.Round(Value * 100)) + "%";
+            TextRenderer.DrawText(g, vt, Theme.Body, new Rectangle(Width - 46, 0, 46, h), Theme.Text, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            var track = new RectangleF(CaptionWidth + 6, h / 2f - 3, Math.Max(1, Width - CaptionWidth - 6 - 54), 6);
+            using (var p = Theme.Round(track, 3)) using (var b = new SolidBrush(Theme.Border)) g.FillPath(b, p);
+            double v = Math.Max(0, Math.Min(1, Value));
+            if (v * track.Width >= 1)
+                using (var p = Theme.Round(new RectangleF(track.X, track.Y, (float)(v * track.Width), track.Height), 3)) using (var b = new SolidBrush(BarColor)) g.FillPath(b, p);
         }
     }
 
@@ -205,32 +226,6 @@ namespace GimxCockpit.UI
             using (var b = new SolidBrush(Theme.PanelHi)) g.FillPath(b, p);
             using (var b = new SolidBrush(Dot)) g.FillEllipse(b, 13, Height / 2f - 5, 10, 10);
             TextRenderer.DrawText(g, Text, Font, new Point(30, (Height - sz.Height) / 2), Theme.Text);
-        }
-    }
-
-    /// <summary>Top navigation tab.</summary>
-    class NavTab : Control
-    {
-        public bool Selected;
-        bool hover;
-        public NavTab(string text)
-        {
-            Text = text; Font = Theme.Bold; Cursor = Cursors.Hand;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint
-                     | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            BackColor = Color.Transparent;
-            Size = new Size(TextRenderer.MeasureText(text, Theme.Bold).Width + 28, 40);
-        }
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width, Height - 4),
-                Selected ? Theme.Text : hover ? Color.FromArgb(200, 205, 212) : Theme.Muted,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            if (Selected)
-                using (var b = new SolidBrush(Theme.Accent)) g.FillRectangle(b, 10, Height - 3, Width - 20, 3);
         }
     }
 }

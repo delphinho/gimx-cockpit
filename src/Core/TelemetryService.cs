@@ -1,7 +1,7 @@
 // App-wide telemetry + force-feedback service.
 // Owns the GT7 receiver and the effect sender, and runs a background loop (~100 Hz) that streams
 // effect parameters to gimx.exe whenever the feature is on and GIMX is running — independent of which
-// tab is open, so the effects work while you drive and never look at the Cockpit.
+// page is open, so the effects work while you drive and never look at the Cockpit.
 using System;
 using System.Threading;
 
@@ -14,7 +14,7 @@ namespace GimxCockpit.Core
         readonly AppSettings settings;
         readonly Func<bool> gimxRunning;
 
-        public volatile bool DisplayWanted;   // the Telemetry tab is visible and wants live data
+        public volatile bool DisplayWanted;   // a GT7 page (Dashboard, GT7 FFB, Wheel LEDs) is shown and wants live data
         public volatile bool FfbTest;
         // test of one effect on its own (key as in FfbTuning.Keys), for a few seconds, without driving
         volatile string testEffect;
@@ -49,6 +49,15 @@ namespace GimxCockpit.Core
         public string LedTest { get { return ledTest; } }
         bool LedsWanted { get { return settings != null && (settings.WheelShiftLights || settings.Leds.AnySideOn || settings.Leds.Gear); } }
         string lastDisplay;
+        /// <summary>What the wheel's LEDs and display show right now (BGR565; also computed without a wheel, for the screen).</summary>
+        public volatile ushort[] PreviewRev = new ushort[ShiftLights.Count], PreviewSide = new ushort[SideLights.Count];
+        public volatile string PreviewDisplay = "";
+        /// <summary>Fuel per lap measured over the last laps (NaN before the first full lap).</summary>
+        public double FuelPerLap { get { return side.FuelPerLap; } }
+        /// <summary>Completed laps and the running lap time.</summary>
+        public readonly LapTimer Laps = new LapTimer();
+        /// <summary>The clock Laps runs on (seconds).</summary>
+        public double Clock { get { return ledClock.Elapsed.TotalSeconds; } }
         public volatile bool DisplayFound;             // the wheel base's interface for the display command was found
 
         Thread loop;
@@ -97,19 +106,9 @@ namespace GimxCockpit.Core
                     leds.Close();
                 }
                 lastLeds = lastSide = null; lastDisplay = null; LedFound = false; DisplayFound = false; ledTest = null;
+                PreviewRev = new ushort[ShiftLights.Count]; PreviewSide = new ushort[SideLights.Count]; PreviewDisplay = "";
                 return;
             }
-            if (!leds.Found)
-            {
-                LedFound = false;
-                if (now < nextLedScan) return;
-                nextLedScan = now.AddSeconds(5);          // look for the wheel again every 5 s (plugged in later, reconnected)
-                if (!leds.Open()) return;
-                lastLeds = lastSide = null; lastDisplay = null;
-                LedDevice = leds.DeviceInfo ?? "";
-                DisplayFound = leds.DisplayFound;
-            }
-            LedFound = true;
             var cfg = settings.Leds;
             double secs = ledClock.Elapsed.TotalSeconds;
             bool live = Rx.Connected && t.Valid;
@@ -129,6 +128,20 @@ namespace GimxCockpit.Core
                     ? ShiftLights.Compute(t.Rpm, t.MinAlertRpm, secs, cfg)
                     : new ushort[ShiftLights.Count];
             }
+            // what the wheel shows (also without a wheel, for the preview on screen)
+            PreviewRev = c; PreviewSide = sc; PreviewDisplay = disp ?? "";
+
+            if (!leds.Found)
+            {
+                LedFound = false;
+                if (now < nextLedScan) return;
+                nextLedScan = now.AddSeconds(5);          // look for the wheel again every 5 s (plugged in later, reconnected)
+                if (!leds.Open()) return;
+                lastLeds = lastSide = null; lastDisplay = null;
+                LedDevice = leds.DeviceInfo ?? "";
+                DisplayFound = leds.DisplayFound;
+            }
+            LedFound = true;
             // send on every change, and once a second anyway (in case something else wrote to the LEDs)
             bool refresh = (now - lastLedSend).TotalSeconds >= 1;
             bool ok = true;
@@ -167,7 +180,7 @@ namespace GimxCockpit.Core
             bool running = gimxRunning != null && gimxRunning();
             // the wheel-button toggle is handled in MainForm (physical input watcher), like the reconnect button
 
-            // the receiver runs while the tab needs it, while FFB is on, or while recording
+            // the receiver runs while a page needs it, while FFB is on, or while recording
             bool needRx = hasIp && (DisplayWanted || ffbOn || FfbTest || (LedsWanted && LedFound));
             if (needRx && !Rx.Running) Rx.Start(ip);
             else if (!needRx && Rx.Running && !Rx.Recording) Rx.Stop();
@@ -175,6 +188,7 @@ namespace GimxCockpit.Core
             // force feedback output
             Telemetry lt; Effects le;
             Rx.GetLatest(out lt, out le);
+            Laps.Update(Rx.Connected && lt.Valid, lt, ledClock.Elapsed.TotalSeconds);
             UpdateLeds(lt, le);
             // the strengths of the car being driven: a Gr.1-Gr.4 car's own, otherwise the standard ones
             FfbTuning tu = settings != null ? settings.EffectiveTuning(lt.Valid ? lt.CarId : 0) : new FfbTuning();

@@ -1,6 +1,7 @@
 // Strength settings of the telemetry effects (overall strength plus one gain per effect), and the
 // list of Gran Turismo 7 cars that tells a racing car (Gr.1-Gr.4) from a road car.
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -145,5 +146,11 @@ namespace GimxCockpit.Core
         }
 
         public static bool IsRaceCar(int id) { return RaceGroup(id) != null; }
+
+        /// <summary>All Gr.1-Gr.4 cars, sorted by group and name.</summary>
+        public static List<int> RaceCars()
+        {
+            return All().Keys.Where(IsRaceCar).OrderBy(id => RaceGroup(id)).ThenBy(id => Name(id), StringComparer.OrdinalIgnoreCase).ToList();
+        }
     }
 }

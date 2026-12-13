@@ -5,9 +5,10 @@ with an improved `gimx.exe`.** Built for driving a PC wheel (for example a Simuc
 on a PS5 through a Brook wheel adapter, but it works with any GIMX wheel setup.
 With **Gran Turismo 7 telemetry**: extra effects on your wheel (engine, rev limiter, wheelspin,
 lock-up, kerbs and bumps, gear shifts, impacts), and own effect settings for every Gr.1–Gr.4 car.
-New in 1.8: test each effect on its own, and a notice when a new version is out.
+New in 2.0: a new look with a side menu, a **Dashboard** with lap times and the tyres seen from above,
+the **LEDs and display of a Fanatec wheel**, and all settings on one page.
 
-![Drive tab](docs/screenshots/drive.png)
+![Dashboard](docs/screenshots/dashboard.png)
 
 > Unofficial project based on GIMX. Not affiliated with the GIMX author, Sony, Logitech, Brook or any wheel maker.
 
@@ -18,7 +19,7 @@ It contains everything: GIMX Cockpit, the improved `gimx.exe` and all DLLs. No i
 
 ## Features
 
-A full walk-through of every tab and feature: **[What GIMX Cockpit can do](docs/features.md)**.
+A full walk-through of every page and feature: **[What GIMX Cockpit can do](docs/features.md)**.
 
 **Drive**
 - Start and stop GIMX with one button; pick the profile and the COM port of the GIMX adapter
@@ -29,46 +30,52 @@ A full walk-through of every tab and feature: **[What GIMX Cockpit can do](docs/
   rev LEDs showing how far the wheel is turned, pedals and force feedback
 - Session info: steering range the game asks for, running time, automatic restarts, last interruption
 
-**Profile**
-- Create and edit GIMX profiles without the GIMX config editor
-- Assign steering and pedals by moving them; calibrate the pedals (released position and full travel)
-- Assign buttons on a drawn wheel: click a button in the picture, press the button on your wheel (or the other way round).
-  Includes the H-shifter (gears 1–6, R) and a button box (L4, R4, L5, R5, Reconnect, FFB)
-- **PS button for the G27 emulation**: the G27 has no PS button, but a Brook adapter logs in with
-  Share + Start pressed together. GIMX Cockpit maps one wheel button to both
-- Force feedback: device, wheel base range, invert, and gains for steering force, spring, damper and vibration
-- Emulated wheels: Logitech G27 (for Brook adapters), Logitech G29 (PS4), Thrustmaster T300RS (PS4)
-- Profiles are normal GIMX configuration files: they keep working with the GIMX launcher,
-  settings the app does not show are kept, and a `.bak` backup is made before each save
-
-**GT7 Telemetry**
-- Finds the PS5 on your network with one click (*Settings* → *Detect*) and reads the live data
-  Gran Turismo 7 sends: rpm, gear, speed, pedals, wheel slip, tyre temperatures, steering angle
+**Dashboard**
+- Finds the PS5 on your network with one click (*Settings* → *Detect*) and shows what Gran Turismo 7 sends
 - Three wheels side by side: your real wheel, what GIMX sends to the console, and the steering wheel in the car
+- rpm, gear, speed, shift lights, throttle and brake; the **tyres seen from above** with temperature and slip
+- **Lap times:** the running lap and every completed lap with the gap to your best
+- The effects right now, and **fuel**: laps left, fuel per lap, enough to the finish or not
+- Record the telemetry to CSV
+
+**GT7 FFB**
 - **Telemetry effects on your wheel**, on top of the game's force feedback: engine vibration (a smooth
   sine that follows the rpm), rev limiter, wheelspin, lock-up, kerbs and bumps, gear shifts, impacts
-- One overall strength slider plus a 0–200 % slider for each effect
-- **LEDs and display of a Fanatec wheel:** a Fanatec steering wheel connected to the PC (e.g. converted with an SRM USB
-  kit) shows GT7's shift lights on its rev LEDs, lock-up/wheelspin, fuel, last lap, finish and lap time on its side
-  LEDs, and the gear on its display; each effect can be switched off, tested and given its own colours (Fanatec wheels only)
+- One overall strength slider plus a 0–200 % slider for each effect, with a value box (1 % steps with arrows or mouse wheel)
 - **Test each effect on its own:** ▶ next to an effect plays it for 3 seconds (*Impact*: one single hit) at its current strength, no driving needed
 - **Own settings per car:** every Gr.1–Gr.4 car remembers its effect strengths and loads them when you drive it again;
-  optionally, tuning a car changes your standard settings at the same time
+  pick any car to set it up without driving; optionally, tuning a car changes your standard settings at the same time
 - Switch the effects on and off in the app or with the **FFB button on your wheel**, also while driving.
   They pause by themselves in menus
 - Safe by design: the added force is capped, fades in and out, and stops by itself if GIMX Cockpit stops sending
-- Record a lap to CSV
+
+**Wheel LEDs**
+- A Fanatec steering wheel connected to the PC (e.g. converted with an SRM USB kit) shows GT7's shift lights on its
+  rev LEDs, lock-up/wheelspin, fuel, last lap, finish and lap time on its side LEDs, and the gear on its display
+- Each effect can be switched off, tested and given its own colours; a live picture shows what the wheel shows (Fanatec wheels only)
 
 **Log**
 - Every GIMX message with a timestamp, filter for the important ones, copy or save to a file
 
 **Settings**
-- gimx.exe, profile folder, delay before an automatic restart, PS5 address with *Detect*
-- **Update notice:** at start GIMX Cockpit asks GitHub for the latest release and shows a link if it is newer (can be switched off)
+- **Your GIMX profile**, framed and saved with *Save*:
+  - Create and edit GIMX profiles without the GIMX config editor
+  - Assign steering and pedals by moving them; calibrate the pedals (released position and full travel)
+  - Assign buttons on a drawn wheel: click a button in the picture, press the button on your wheel (or the other way round).
+    Includes the H-shifter (gears 1–6, R) and a button box (L4, R4, L5, R5, Reconnect, FFB)
+  - **PS button for the G27 emulation**: the G27 has no PS button, but a Brook adapter logs in with
+    Share + Start pressed together. GIMX Cockpit maps one wheel button to both
+  - Force feedback: device, wheel base range, invert, and gains for steering force, spring, damper and vibration
+  - Emulated wheels: Logitech G27 (for Brook adapters), Logitech G29 (PS4), Thrustmaster T300RS (PS4)
+  - Profiles are normal GIMX configuration files: they keep working with the GIMX launcher,
+    settings the app does not show are kept, and a `.bak` backup is made before each save
+- **Connection:** PS5 address with *Detect*, gimx.exe, profile folder
+- **App:** waiting time before restarting GIMX, **update notice** (at start GIMX Cockpit asks GitHub for the latest
+  release and shows a link if it is newer; can be switched off)
 
-![Profile tab](docs/screenshots/profile.png)
+![GT7 FFB](docs/screenshots/gt7-ffb.png)
 
-![GT7 Telemetry tab](docs/screenshots/telemetry.png)
+![Settings](docs/screenshots/profile.png)
 
 ## The improved gimx.exe
 
@@ -114,12 +121,12 @@ another device asks for the smaller packet A, GT7 may send that instead; then th
 (wheel base, rim and pedals, with screenshots). The short version:
 
 1. Unzip the release anywhere, for example `C:\GIMX Cockpit`, and run `GimxCockpit.exe`.
-2. **Profile tab:** *New …*, choose the emulated wheel (for a Brook adapter: *Logitech G27*),
+2. **Settings:** *New …*, choose the emulated wheel (for a Brook adapter: *Logitech G27*),
    then assign steering, pedals and buttons. Set *Wheel base range* to the range set in your wheel's software.
    Assign the **PS** button and, if you like, **Reconnect** and **FFB** in the button box. *Save*.
-3. **Drive tab:** choose the profile and the COM port of the GIMX adapter.
-4. **GT7 telemetry (optional):** switch on the PS5, *Settings* → **Detect**, then in the *GT7 Telemetry*
-   tab switch on *Enrich FFB with telemetry*. Start with a low *Strength*.
+3. **Drive:** choose the profile and the COM port of the GIMX adapter.
+4. **GT7 telemetry (optional):** switch on the PS5, *Settings* → **Detect**, then under *GT7 FFB*
+   switch on *Telemetry effects*. Start with a low *Overall strength*.
 
 ### Startup order (PS5 with a Brook adapter)
 

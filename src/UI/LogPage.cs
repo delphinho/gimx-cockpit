@@ -13,7 +13,7 @@ namespace GimxCockpit.UI
     {
         readonly AppState app;
         readonly RichTextBox box = new RichTextBox { ReadOnly = true, BorderStyle = BorderStyle.None, WordWrap = false, DetectUrls = false };
-        readonly CheckBox onlyImportant = new CheckBox { Text = "Important only", AutoSize = true, Checked = false };
+        readonly CheckBox onlyImportant = new ToggleSwitch { Text = "Important only", AutoSize = true, Checked = false };
         readonly System.Collections.Generic.List<GimxLine> queue = new System.Collections.Generic.List<GimxLine>();
 
         public LogPage(AppState state)

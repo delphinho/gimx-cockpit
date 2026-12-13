@@ -62,13 +62,10 @@ static class GuideShots
         return null;
     }
 
+    // shows a page by its place in the side menu: 0 Drive, 1 Dashboard, 2 GT7 FFB, 3 Wheel LEDs, 4 Settings, 5 Log
     static void ClickTab(Form form, int index)
     {
-        var tabs = new System.Collections.Generic.List<Control>();
-        Action<Control> collect = null;
-        collect = c => { if (c.GetType().Name == "NavTab") tabs.Add(c); foreach (Control k in c.Controls) collect(k); };
-        collect(form);
-        typeof(Control).GetMethod("OnClick", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(tabs[index], new object[] { EventArgs.Empty });
+        typeof(MainForm).GetMethod("ShowPage", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(form, new object[] { index });
     }
 
     [STAThread]
@@ -108,8 +105,9 @@ static class GuideShots
         app.NewProfile("Simucube PS5.xml");
         var form = new MainForm(app, null) { StartPosition = FormStartPosition.Manual, Left = 0, Top = 0 };
         form.Show();
+        form.Height = 1090;          // the whole profile without scrolling
         Wait(600);
-        ClickTab(form, 1);
+        ClickTab(form, 4);
         Wait(600);
         Shot("guide-1-new-profile.png", form.Bounds);
 

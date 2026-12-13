@@ -13,8 +13,8 @@ namespace GimxCockpit.UI
         readonly AppState app;
         readonly ComboBox profileBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
         readonly ComboBox portBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 120 };
-        readonly CheckBox autoRestart = new CheckBox { Text = "Restart automatically if it stops", AutoSize = true };
-        readonly CheckBox showFfb = new CheckBox { Text = "Show force feedback", AutoSize = true };
+        readonly CheckBox autoRestart = new ToggleSwitch { Text = "Restart automatically if it stops", AutoSize = true };
+        readonly CheckBox showFfb = new ToggleSwitch { Text = "Show force feedback", AutoSize = true };
         readonly RimGauge gauge = new RimGauge { PlayStation = false };
         readonly RimGauge gameGauge = new RimGauge { PlayStation = true };
         readonly BarMeter gas = new BarMeter { Caption = "Throttle", BarColor = Theme.Ok };

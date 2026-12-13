@@ -182,10 +182,11 @@ namespace GimxCockpit.Core
 
         public int FuelLevel { get; private set; }     // 0 fine, 1 warn, 2 low (for display and tests)
         public double FuelLapsLeft { get; private set; } // estimated laps of fuel, NaN if unknown
+        public double FuelPerLap { get { lock (perLap) { if (perLap.Count == 0) return double.NaN; float a = 0; foreach (var u in perLap) a += u; return a / perLap.Count; } } }
 
         public void Reset()
         {
-            init = false; perLap.Clear(); finished = false;
+            init = false; lock (perLap) perLap.Clear(); finished = false;
             lapTimeAt = lastLapAt = finishAt = lapEnteredAt = -1e9; lockHold = spinHold = 0; lastTime = double.NaN;
             FuelLevel = 0; FuelLapsLeft = double.NaN;
         }
@@ -261,10 +262,11 @@ namespace GimxCockpit.Core
                 {
                     float used = lapStartFuel - t.Fuel;
                     if (used > 0.01f && (t.FuelCapacity <= 0 || used < t.FuelCapacity * 0.5f))
-                    {
-                        perLap.Add(used);
-                        if (perLap.Count > 3) perLap.RemoveAt(0);
-                    }
+                        lock (perLap)
+                        {
+                            perLap.Add(used);
+                            if (perLap.Count > 3) perLap.RemoveAt(0);
+                        }
                 }
                 lapStartFuel = t.Fuel;
                 lapEnteredAt = now;
