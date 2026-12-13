@@ -141,6 +141,8 @@ GIMX runs.
   the *Profile* tab). The FFB button works while you drive.
 - The effects **pause by themselves** in menus and whenever the engine is not running. They play while
   you drive and in replays.
+- **▶ next to each effect** plays that effect on its own for 3 seconds, at the strength it has now (the car's
+  or the standard one), so you can feel and tune it without driving. Press ■ to stop early. GIMX must be running.
 - **Test vibration** plays a gentle fixed vibration at the chosen strength, so you can check the effects
   reach your wheel without starting GT7. It stops when you leave the tab.
 
@@ -181,6 +183,9 @@ save it to a file. When something goes wrong, this is the first place to look.
   (steering range scaling, wheel reconnect, telemetry effects) are not available.
 - **Folder with the GIMX profiles:** where GIMX keeps its profiles (`%APPDATA%\gimx\config`).
 - **Delay before an automatic restart:** 1–60 seconds.
+- **Updates:** *Check GitHub for a new version of GIMX Cockpit at start* (on by default). If a newer release
+  exists, a link to it appears at the top of the window. Only the question for the latest release is sent
+  (GitHub sees your IP address, as with any website); untick it to never ask.
 - **PlayStation 5 IP address** with **Detect** (see [4.1](#41-connect-to-the-ps5)). Only needed for the
   *GT7 Telemetry* tab.
 
@@ -214,6 +219,8 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (source and details in [`g
   fade in and out over 0.2 seconds, and fade out by themselves within a quarter of a second if GIMX Cockpit
   stops sending (closed, crashed, switched off). With the effects off, the force from the game reaches the
   wheel unchanged.
+- **Update check:** the only other connection GIMX Cockpit makes is the update check to github.com, which you
+  can switch off in *Settings*.
 - **Reading only:** GIMX Cockpit only reads the telemetry GT7 broadcasts on your network. It does not sign in
   to the console, does not change anything on it and sends nothing to it except the request for the data.
   The effects only go to your own wheel.

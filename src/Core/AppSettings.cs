@@ -29,7 +29,8 @@ namespace GimxCockpit.Core
         public double FfbGainImpact = 1.0;
         // effect strengths of single racing cars (Gr.1-Gr.4), by GT7 car id; all other cars use the fields above
         public bool PerCarFfb = true;
-        public bool AlsoChangeStandard = false;   // slider moves on a Gr.1-Gr.4 car change the standard settings too
+        public bool AlsoChangeStandard = false;
+        public bool CheckUpdates = true;          // ask GitHub at start whether a newer release exists   // slider moves on a Gr.1-Gr.4 car change the standard settings too
         public readonly Dictionary<int, FfbTuning> CarTunings = new Dictionary<int, FfbTuning>();
         readonly object tuningGate = new object();
         public InputRef FfbToggleButton;           // wheel button that toggles the telemetry effects, null = none
@@ -75,6 +76,7 @@ namespace GimxCockpit.Core
                     case "ffb_gain_impact": s.FfbGainImpact = ParseGain(v); break;
                     case "per_car_ffb": s.PerCarFfb = v != "0"; break;
                     case "also_change_standard": s.AlsoChangeStandard = v == "1"; break;
+                    case "check_updates": s.CheckUpdates = v != "0"; break;
                     case "restart_delay":
                         int d; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out d)) s.RestartDelaySeconds = Math.Max(1, Math.Min(60, d));
                         break;
@@ -202,6 +204,7 @@ namespace GimxCockpit.Core
                 "ffb_gain_impact=" + FfbGainImpact.ToString("0.00", CultureInfo.InvariantCulture),
                 "per_car_ffb=" + (PerCarFfb ? "1" : "0"),
                 "also_change_standard=" + (AlsoChangeStandard ? "1" : "0"),
+                "check_updates=" + (CheckUpdates ? "1" : "0"),
             };
             lock (tuningGate)
                 foreach (var kv in CarTunings.OrderBy(kv => kv.Key))

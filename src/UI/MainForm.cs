@@ -22,6 +22,9 @@ namespace GimxCockpit.UI
         readonly Control[] pages;
         readonly Timer timer = new Timer { Interval = 33 };
         readonly Label inputWarning = Theme.MakeLabel("", Theme.Small, Theme.Warn);
+        readonly LinkLabel updateLink = new LinkLabel { AutoSize = true, Visible = false, Font = Theme.Bold, LinkColor = Theme.Accent,
+                                                         ActiveLinkColor = Theme.Text, VisitedLinkColor = Theme.Accent, BackColor = Color.Transparent };
+        string updateUrl;
 
         public MainForm(AppState state, string startupNote)
         {
@@ -41,7 +44,27 @@ namespace GimxCockpit.UI
             title.Location = new Point(20, 16);
             status.Location = new Point(210, 19);
             inputWarning.AutoSize = true;
-            header.Controls.AddRange(new Control[] { title, status, startStop, inputWarning });
+            header.Controls.AddRange(new Control[] { title, status, startStop, inputWarning, updateLink });
+            updateLink.Location = new Point(460, 25);
+            updateLink.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(updateUrl ?? UpdateCheck.ReleasesPage); } catch (Exception) { } };
+            Shown += (s, e) =>
+            {
+                if (!app.Settings.CheckUpdates) return;
+                UpdateCheck.Start(GetType().Assembly.GetName().Version, (ver, url) =>
+                {
+                    try
+                    {
+                        BeginInvoke((Action)(() =>
+                        {
+                            updateUrl = url;
+                            updateLink.Text = "GIMX Cockpit " + ver + " is available – download";
+                            updateLink.Location = new Point(460, 25);
+                            updateLink.Visible = true;
+                        }));
+                    }
+                    catch (Exception) { }
+                });
+            };
             header.Resize += (s, e) =>
             {
                 startStop.Location = new Point(header.Width - startStop.Width - 20, 13);

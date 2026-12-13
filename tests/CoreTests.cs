@@ -198,6 +198,14 @@ static class CoreTests
         ct2.ForgetCar(3405);
         T.Check(!ct2.HasOwnTuning(3405) && Math.Abs(ct2.EffectiveTuning(3405).Kerb - 1.0) < 1e-9, "per car: reset to standard");
 
+        // ---- update check ----
+        string tag, url;
+        T.Check(UpdateCheck.Parse("{\"url\":\"x\",\"html_url\":\"https://github.com/delphinho/gimx-cockpit/releases/tag/v1.8.0\",\"tag_name\": \"v1.8.0\"}", out tag, out url)
+                && tag == "v1.8.0" && url == "https://github.com/delphinho/gimx-cockpit/releases/tag/v1.8.0", "update check: reads tag and link");
+        T.Check(UpdateCheck.IsNewer("v1.8.0", new Version(1, 7, 1, 0)) && UpdateCheck.IsNewer("v1.7.2", new Version(1, 7, 1, 0))
+                && !UpdateCheck.IsNewer("v1.7.1", new Version(1, 7, 1, 0)) && !UpdateCheck.IsNewer("v1.6.0", new Version(1, 7, 1, 0))
+                && !UpdateCheck.IsNewer("nightly", new Version(1, 7, 1, 0)), "update check: compares versions");
+
         Console.WriteLine(T.Fails == 0 ? "ALL CORE TESTS PASSED (" + T.Passes + ")" : T.Fails + " CORE TESTS FAILED");
         return T.Fails == 0 ? 0 : 1;
     }

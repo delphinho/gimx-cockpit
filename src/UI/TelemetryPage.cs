@@ -46,7 +46,7 @@ namespace GimxCockpit.UI
         readonly FlowLayoutPanel flow;
 
         // ---- effect strengths per car (Gr.1-Gr.4) ----
-        sealed class TuningRow { public string Key; public TrackBar Slider; public Label Pct; }
+        sealed class TuningRow { public string Key; public TrackBar Slider; public Label Pct; public FlatButton Test; }
         readonly System.Collections.Generic.List<TuningRow> tuningRows = new System.Collections.Generic.List<TuningRow>();
         int carId;                    // GT7 car being driven (or last driven); 0 = none yet
         readonly Panel carCard = new Panel { Height = 160, BackColor = Theme.PanelHi, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 6, 0, 6) };
@@ -72,13 +72,18 @@ namespace GimxCockpit.UI
             var panel = new Panel { Height = 48, Margin = new Padding(0, 0, 0, 4), BackColor = Theme.Panel };
             var slider = new TrackBar { Minimum = 0, Maximum = 200, TickStyle = TickStyle.None, Dock = DockStyle.Right, Width = 120, Height = 46, BackColor = Theme.Panel };
             var pct = new Label { Dock = DockStyle.Right, Width = 44, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight };
-            tuningRows.Add(new TuningRow { Key = key, Slider = slider, Pct = pct });
+            var test = new FlatButton("▶") { Dock = DockStyle.Right, Width = 30, Height = 30, Margin = new Padding(0) };
+            var tip = new ToolTip(); tip.SetToolTip(test, "Test this effect for a few seconds (GIMX must be running)");
+            test.Click += (s, e) => ToggleEffectTest(key);
+            tuningRows.Add(new TuningRow { Key = key, Slider = slider, Pct = pct, Test = test });
             slider.Scroll += (s, e) => ChangeTuning(key, slider.Value / 100.0);
             bar.Dock = DockStyle.Fill;
             bar.Margin = new Padding(0);
             panel.Controls.Add(bar);
             panel.Controls.Add(pct);
             panel.Controls.Add(slider);
+            panel.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 8, BackColor = Theme.Panel });
+            panel.Controls.Add(test);
             return panel;
         }
 
@@ -177,7 +182,7 @@ namespace GimxCockpit.UI
             VisibleChanged += (s, e) =>
             {
                 if (Visible) { app.Telemetry.DisplayWanted = true; timer.Start(); LayoutWidths(); }
-                else { timer.Stop(); app.Telemetry.DisplayWanted = false; app.Telemetry.FfbTest = false; UpdateFfbUi(); }
+                else { timer.Stop(); app.Telemetry.DisplayWanted = false; app.Telemetry.FfbTest = false; app.Telemetry.StopEffectTest(); UpdateEffectTestUi(); UpdateFfbUi(); }
             };
         }
 
@@ -214,8 +219,38 @@ namespace GimxCockpit.UI
             }
         }
 
+        void ToggleEffectTest(string key)
+        {
+            if (app.Telemetry.TestEffect == key) { app.Telemetry.StopEffectTest(); UpdateEffectTestUi(); return; }
+            app.Telemetry.FfbTest = false;
+            app.Telemetry.StartEffectTest(key);
+            UpdateEffectTestUi();
+            if (!app.GimxRunning)
+            {
+                ffbState.ForeColor = Theme.Warn;
+                ffbState.Text = "GIMX is not running: start it in the Drive tab to feel the test on your wheel.";
+            }
+        }
+
+        string lastTestShown = "";
+        void UpdateEffectTestUi()
+        {
+            string te = app.Telemetry.TestEffect ?? "";
+            if (te == lastTestShown) return;
+            if (te.Length == 0) UpdateFfbUi();          // a test ended: the line under the FFB switch shows the normal state again
+            lastTestShown = te;
+            foreach (var r in tuningRows)
+            {
+                bool on = r.Key == te;
+                r.Test.Text = on ? "■" : "▶";
+                r.Test.Fill = on ? Theme.Ok : Theme.PanelHi;
+                r.Test.Invalidate();
+            }
+        }
+
         void ToggleFfbTest()
         {
+            app.Telemetry.StopEffectTest();
             app.Telemetry.FfbTest = !app.Telemetry.FfbTest;
             ffbTestBtn.Text = app.Telemetry.FfbTest ? "■ Stop test" : "● Test vibration";
             UpdateFfbUi();
@@ -399,6 +434,7 @@ namespace GimxCockpit.UI
             Telemetry t; Effects e;
             rx.GetLatest(out t, out e);
             UpdateWheels(rx.Connected, t);
+            UpdateEffectTestUi();
 
             if (app.Telemetry.FfbEnabled != lastFfbEnabled || app.Telemetry.FfbTest != lastFfbTest)
             {

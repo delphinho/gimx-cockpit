@@ -62,6 +62,14 @@ namespace GimxCockpit.UI
             flow.Controls.Add(Spacer());
 
 
+            var updates = new CheckBox { Text = "Check GitHub for a new version of GIMX Cockpit at start", AutoSize = true, ForeColor = Theme.Text,
+                                         Checked = app.Settings.CheckUpdates, UseMnemonic = false };
+            updates.CheckedChanged += (s, e) => { app.Settings.CheckUpdates = updates.Checked; app.Settings.Save(); };
+            flow.Controls.Add(Theme.MakeLabel("Updates", Theme.Bold));
+            flow.Controls.Add(updates);
+            flow.Controls.Add(Theme.MakeLabel("Asks github.com once at start which release is the latest. No data about you or your setup is sent\n(GitHub sees your IP address, as with any website). If there is a newer one, a link appears at the top.", Theme.Small, Theme.Muted));
+            flow.Controls.Add(Spacer());
+
             var about = Theme.MakeLabel(
                 "GIMX Cockpit runs gimx.exe in the background and shows all its messages in the log.\n" +
                 "Profiles are normal GIMX configuration files and also work with the GIMX launcher.\n" +

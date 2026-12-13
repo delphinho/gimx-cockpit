@@ -15,7 +15,14 @@ namespace GimxCockpit.Core
         readonly Func<bool> gimxRunning;
 
         public volatile bool DisplayWanted;   // the Telemetry tab is visible and wants live data
-        public volatile bool FfbTest;         // diagnostic fixed test vibration
+        public volatile bool FfbTest;
+        // test of one effect on its own (key as in FfbTuning.Keys), for a few seconds, without driving
+        volatile string testEffect;
+        DateTime testStart, testUntil;
+        public const double EffectTestSeconds = 3.0;
+        public string TestEffect { get { return testEffect; } }
+        public void StartEffectTest(string key) { testStart = DateTime.UtcNow; testUntil = testStart.AddSeconds(EffectTestSeconds); testEffect = key; }
+        public void StopEffectTest() { testEffect = null; }         // diagnostic fixed test vibration
         public long FfbPacketsSent;
 
         Thread loop;
@@ -79,6 +86,28 @@ namespace GimxCockpit.Core
             float strength = (float)tu.Strength;
             if (strength < 0f) strength = 0f; if (strength > 1f) strength = 1f;
 
+            string te = testEffect;
+            if (te != null && DateTime.UtcNow > testUntil) { testEffect = te = null; ffb.SendOff(); }
+            if (te != null)
+            {
+                // one effect on its own, as it feels while driving: the car's (or the standard) strength and this effect's gain
+                double s = (DateTime.UtcNow - testStart).TotalSeconds;
+                float g = G(tu.Get(te));
+                float engAmp = 0, engHz = 50, rev = 0, spin = 0, lck = 0, krb = 0, sft = 0;
+                switch (te)
+                {
+                    case "engine": engAmp = 0.6f * g; break;
+                    case "rev": rev = 0.8f * g; break;
+                    case "spin": spin = 0.6f * g; break;
+                    case "lock": lck = 0.6f * g; break;
+                    case "kerb": krb = (s % 0.45) < 0.12 ? 0.8f * g : 0f; break;                         // a row of kerb hits
+                    case "shift": sft = (float)Math.Exp(-(s % 0.8) / 0.12) * g; break;                     // a shift every 0.8 s
+                    case "impact": krb = (float)Math.Exp(-((s + 0.6) % 1.4) / 0.18) * g; break;            // a hit every 1.4 s (shares the kerb channel)
+                }
+                ffb.Send(strength, engAmp, engHz, rev, spin, lck, krb, sft);
+                FfbPacketsSent++;
+                return;
+            }
             if (FfbTest)
             {
                 ffb.Send(strength, 0.30f, 25f, 0, 0, 0, 0, 0);   // bounded diagnostic rumble, at the chosen strength
