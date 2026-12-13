@@ -4,7 +4,8 @@
 with an improved `gimx.exe`.** Built for driving a PC wheel (for example a Simucube direct drive base)
 on a PS5 through a Brook wheel adapter, but it works with any GIMX wheel setup.
 With **Gran Turismo 7 telemetry**: extra effects on your wheel (engine, rev limiter, wheelspin,
-lock-up, kerbs and bumps, gear shifts, impacts). New in 1.7: impacts, and own effect settings for every Gr.1–Gr.4 car.
+lock-up, kerbs and bumps, gear shifts, impacts), and own effect settings for every Gr.1–Gr.4 car.
+New in 1.8: test each effect on its own, and a notice when a new version is out.
 
 ![Drive tab](docs/screenshots/drive.png)
 
@@ -46,8 +47,10 @@ A full walk-through of every tab and feature: **[What GIMX Cockpit can do](docs/
 - Three wheels side by side: your real wheel, what GIMX sends to the console, and the steering wheel in the car
 - **Telemetry effects on your wheel**, on top of the game's force feedback: engine vibration (a smooth
   sine that follows the rpm), rev limiter, wheelspin, lock-up, kerbs and bumps, gear shifts, impacts
-- One overall strength slider plus a 0–200 % slider for each effect; a test vibration
-- **Own settings per car:** every Gr.1–Gr.4 car remembers its effect strengths and loads them when you drive it again
+- One overall strength slider plus a 0–200 % slider for each effect
+- **Test each effect on its own:** ▶ next to an effect plays it for 3 seconds at its current strength, no driving needed
+- **Own settings per car:** every Gr.1–Gr.4 car remembers its effect strengths and loads them when you drive it again;
+  optionally, tuning a car changes your standard settings at the same time
 - Switch the effects on and off in the app or with the **FFB button on your wheel**, also while driving.
   They pause by themselves in menus
 - Safe by design: the added force is capped, fades in and out, and stops by itself if GIMX Cockpit stops sending
@@ -58,6 +61,7 @@ A full walk-through of every tab and feature: **[What GIMX Cockpit can do](docs/
 
 **Settings**
 - gimx.exe, profile folder, delay before an automatic restart, PS5 address with *Detect*
+- **Update notice:** at start GIMX Cockpit asks GitHub for the latest release and shows a link if it is newer (can be switched off)
 
 ![Profile tab](docs/screenshots/profile.png)
 
@@ -139,7 +143,7 @@ If the console loses the wheel while driving: hold **Reconnect** for 1 second, t
 | Message *adjust your wheel range to …* | You are using an original gimx.exe; the improved one scales the steering itself |
 | *Detect* finds no PS5 | Switch the PS5 on (a menu is enough), check that PC and PS5 are on the same network, or type the PS5's IP (PS5: *Settings → Network → Connection Status*) |
 | GT7 Telemetry shows no data | Allow GIMX Cockpit through the Windows firewall (incoming UDP, port 33740). Close other telemetry apps on this PC (SimHub …): only one program per PC can receive the GT7 data. Run them on another PC instead |
-| No telemetry effects on the wheel | GIMX must be running with the improved gimx.exe, *Enrich FFB* must be ON and the car's engine running. Try *Test vibration* |
+| No telemetry effects on the wheel | GIMX must be running with the improved gimx.exe, *Enrich FFB* must be ON and the car's engine running. Try *Test vibration* or ▶ next to an effect |
 | Telemetry effects too strong | Lower *Strength* or single effects; a high torque setting on the wheel base makes them stronger too |
 
 ## Building from source
