@@ -203,5 +203,6 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (source and details in [`g
 - The telemetry features are for **Gran Turismo 7** only.
 - The telemetry effects need the **improved gimx.exe** and a wheel that GIMX drives through its generic
   force feedback output (for example a Simucube). They have been tested with a Simucube 3 Pro.
-- *Kerb / bump* also reacts when the whole car shakes, for example at the rev limiter.
+- *Kerb / bump* reads the suspension, so it can also react when the whole car shakes. At the rev limiter it is
+  turned down by itself; a kerb hit right at the limiter is felt more weakly.
 - GT7 does not report the surface (tarmac, grass, gravel), so there are no surface effects.

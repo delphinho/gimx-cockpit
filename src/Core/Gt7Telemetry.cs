@@ -51,6 +51,10 @@ namespace GimxCockpit.Core
         public float LockDeadband = 0.10f;   // ignore the small slip of ordinary braking; only real lock-up counts
         public float KerbGain = 0.5f;
         public float KerbDeadband = 0.12f;   // ignore the constant suspension motion of normal driving
+        // at the rev limiter GT7 shakes the whole car, which looks like a bumpy road to the kerb detection:
+        // from LimiterKerbStart of the shift-light range (1 = last light) the kerb channel is cut by up to LimiterKerbCut
+        public float LimiterKerbStart = 0.9f;
+        public float LimiterKerbCut = 0.85f;
         public float HeaveGain = 0.07f;      // vertical acceleration (bumps/kerbs) -> kerb channel; ~14 m/s² = full
         public float ShiftDecay = 0.12f;
         public float MoveThresholdMs = 2.0f;
@@ -111,6 +115,8 @@ namespace GimxCockpit.Core
                 float bump = Clamp01(Math.Abs(t.Heave - heaveEma) * S.HeaveGain);
                 e.Kerb = Math.Max(e.Kerb, bump);
             }
+            if (e.RevLimit > S.LimiterKerbStart)
+                e.Kerb *= 1f - S.LimiterKerbCut * Clamp01((e.RevLimit - S.LimiterKerbStart) / (1f - S.LimiterKerbStart));
 
             if (lastGear != -999 && t.Gear != lastGear &&
                 t.Gear >= 1 && t.Gear <= 14 && lastGear >= 1 && lastGear <= 14)
