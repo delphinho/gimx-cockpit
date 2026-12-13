@@ -17,6 +17,7 @@ namespace GimxCockpit.Core
         public bool ShowForceFeedback = true;
         public int RestartDelaySeconds = 3;
         public string Ps5Ip = "";                 // for GT7 telemetry (optional)
+        public int TelemetryPort = 33740;         // local port for GT7 telemetry; another one when SimHub forwards to us
         public bool TelemetryEnrichFfb = false;   // enrich force feedback with telemetry (stage 3)
         public double FfbStrength = 0.35;         // overall strength of the telemetry effects (0..1)
         // per-effect strength multipliers (0..2, 1 = neutral)
@@ -62,6 +63,9 @@ namespace GimxCockpit.Core
                     case "show_force_feedback": s.ShowForceFeedback = v == "1"; break;
                     case "reconnect_button": s.ReconnectButton = ParseRef(v); break;
                     case "ps5_ip": s.Ps5Ip = v; break;
+                    case "telemetry_port":
+                        int tp; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out tp) && tp >= 1024 && tp <= 65535) s.TelemetryPort = tp;
+                        break;
                     case "telemetry_enrich_ffb": s.TelemetryEnrichFfb = v == "1"; break;
                     case "ffb_toggle_button": s.FfbToggleButton = ParseRef(v); break;
                     case "ffb_strength":
@@ -192,6 +196,7 @@ namespace GimxCockpit.Core
                 "restart_delay=" + RestartDelaySeconds.ToString(CultureInfo.InvariantCulture),
                 "reconnect_button=" + FormatRef(ReconnectButton),
                 "ps5_ip=" + Ps5Ip,
+                "telemetry_port=" + TelemetryPort.ToString(CultureInfo.InvariantCulture),
                 "telemetry_enrich_ffb=" + (TelemetryEnrichFfb ? "1" : "0"),
                 "ffb_toggle_button=" + FormatRef(FfbToggleButton),
                 "ffb_strength=" + FfbStrength.ToString("0.00", CultureInfo.InvariantCulture),

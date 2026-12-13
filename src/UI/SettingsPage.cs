@@ -61,6 +61,19 @@ namespace GimxCockpit.UI
             flow.Controls.Add(Theme.MakeLabel("Switch on the PS5 (a menu is fine), then press Detect. The address is saved and reused \u2013 press Detect again to search anew, or type the IP by hand.\nPC and PS5 must be on the same network.", Theme.Small, Theme.Muted));
             flow.Controls.Add(Spacer());
 
+            flow.Controls.Add(Theme.MakeLabel("Port for the GT7 data", Theme.Bold));
+            var portBox = new NumericUpDown { Minimum = 1024, Maximum = 65535, Width = 90, Value = Math.Max(1024, Math.Min(65535, app.Settings.TelemetryPort)) };
+            Theme.Style(portBox);
+            var portDefault = new FlatButton("Default (33740)") { Width = 140, Height = 28, Margin = new Padding(10, 0, 0, 0) };
+            var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
+            portRow.Controls.Add(portBox); portRow.Controls.Add(portDefault);
+            portBox.ValueChanged += (s, e) => { app.Settings.TelemetryPort = (int)portBox.Value; app.Settings.Save(); };
+            portDefault.Click += (s, e) => portBox.Value = 33740;
+            flow.Controls.Add(portRow);
+            flow.Controls.Add(Theme.MakeLabel("Leave it at 33740. Only if another app on this PC uses the GT7 data too, such as SimHub: let that app receive\n" +
+                "on 33740 and forward to 127.0.0.1 and a free port (SimHub: \"UDP forwarding\", e.g. 33741), and enter that port here.", Theme.Small, Theme.Muted));
+            flow.Controls.Add(Spacer());
+
 
             var updates = new CheckBox { Text = "Check GitHub for a new version of GIMX Cockpit at start", AutoSize = true, ForeColor = Theme.Text,
                                          Checked = app.Settings.CheckUpdates, UseMnemonic = false };

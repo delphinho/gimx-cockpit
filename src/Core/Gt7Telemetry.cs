@@ -153,7 +153,11 @@ namespace GimxCockpit.Core
     public sealed class TelemetryReceiver
     {
         const int HeartbeatPort = 33739;
-        const int ReceivePort = 33740;
+        public const int DefaultReceivePort = 33740;
+        /// <summary>Local port the packets arrive on: 33740 (GT7's), or another one when an app such as SimHub
+        /// receives them first and forwards them here. Takes effect at the next Start.</summary>
+        public int ReceivePort = DefaultReceivePort;
+        public int ActivePort { get; private set; }
         const int PacketSize = 296;        // packet A; B is 316 (motion), "~" is 344 (filtered pedals, EV data: not used)
         const int PacketSizeB = 316;
         const int PacketSizeTilde = 344;
@@ -267,8 +271,10 @@ namespace GimxCockpit.Core
         {
             IPAddress ps5;
             if (!IPAddress.TryParse(ip, out ps5)) { Status = "bad IP address"; return; }
-            try { udp = new UdpClient(ReceivePort); }
-            catch (Exception ex) { Status = "cannot open port 33740 (" + ex.Message + ")"; return; }
+            int port = ReceivePort;
+            ActivePort = port;      // the port tried, even if it fails: no endless restarts for a busy port
+            try { udp = new UdpClient(port); }
+            catch (Exception ex) { Status = "cannot open port " + port + " (" + ex.Message + ")"; return; }
             udp.Client.ReceiveTimeout = 2000;
             var ps5ep = new IPEndPoint(ps5, HeartbeatPort);
             var any = new IPEndPoint(IPAddress.Any, 0);

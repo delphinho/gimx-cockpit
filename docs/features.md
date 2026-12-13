@@ -183,6 +183,12 @@ save it to a file. When something goes wrong, this is the first place to look.
   (steering range scaling, wheel reconnect, telemetry effects) are not available.
 - **Folder with the GIMX profiles:** where GIMX keeps its profiles (`%APPDATA%\gimx\config`).
 - **Delay before an automatic restart:** 1–60 seconds.
+- **Port for the GT7 data:** leave it at 33740. Only one program on a PC can receive the GT7 data on that port.
+  If another app on the same PC needs it too, such as SimHub, let that app receive on 33740 and forward the data
+  to `127.0.0.1` and a free port (in SimHub: *UDP forwarding*, for example 33741), and enter that port here.
+  GIMX Cockpit asks GT7 for packet B, which includes the steering angle and the motion data; if the other app asks
+  for the smaller packet A, the in-game wheel, the bump part of *Kerb / bump* and *Impact* may be missing.
+  A phone or tablet dashboard is a device of its own and needs none of this.
 - **Updates:** *Check GitHub for a new version of GIMX Cockpit at start* (on by default). If a newer release
   exists, a link to it appears at the top of the window. Only the question for the latest release is sent
   (GitHub sees your IP address, as with any website); untick it to never ask.
