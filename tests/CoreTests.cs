@@ -206,6 +206,125 @@ static class CoreTests
                 && !UpdateCheck.IsNewer("v1.7.1", new Version(1, 7, 1, 0)) && !UpdateCheck.IsNewer("v1.6.0", new Version(1, 7, 1, 0))
                 && !UpdateCheck.IsNewer("nightly", new Version(1, 7, 1, 0)), "update check: compares versions");
 
+        // ---- shift lights ----
+        Func<ushort[], int> lit = c => { int cnt = 0; foreach (var x in c) if (x != 0) cnt++; return cnt; };
+        T.Check(ShiftLights.Green == 0x07E0 && ShiftLights.Yellow == 0x07FF && ShiftLights.Red == 0x001F && ShiftLights.Blue == 0xF800,
+                "shift lights: BGR565 colours as the Fanatec driver uses them");
+        T.Check(lit(ShiftLights.Compute(6000, 7000, 8000, 0)) == 0, "shift lights: off below the first shift light");
+        var half = ShiftLights.Compute(7500, 7000, 8000, 0);
+        T.Check(lit(half) == 5 && half[0] == ShiftLights.Yellow && half[3] == ShiftLights.Red && half[5] == 0, "shift lights: half way = 5 LEDs");
+        T.Check(lit(ShiftLights.Compute(7999, 7000, 8000, 0)) == 9, "shift lights: just below the limit = all 9");
+        var b1 = ShiftLights.Compute(8100, 7000, 8000, 0.01); var b2 = ShiftLights.Compute(8100, 7000, 8000, 0.01 + 1.0 / 16);
+        T.Check(lit(b1) == 9 && b1[0] == ShiftLights.Blue && lit(b2) == 0, "shift lights: blink blue at the limit");
+        T.Check(lit(ShiftLights.Compute(7500, 0, 0, 0)) == 0 && lit(ShiftLights.Compute(0, 7000, 8000, 0)) == 0, "shift lights: off without a range or engine");
+
+        // ---- LED settings and side LEDs ----
+        {
+            var cfg = new LedConfig();
+            cfg.SetOn("spin", false); cfg.SetColour("lock", 0x123456); cfg.LapCloseSeconds = 0.8;
+            var loaded = new LedConfig();
+            foreach (var line in cfg.Format()) { int eq = line.IndexOf('='); loaded.Parse(line.Substring(0, eq), line.Substring(eq + 1)); }
+            T.Check(!loaded.On("spin") && loaded.On("lock") && loaded.Colour("lock") == 0x123456 && Math.Abs(loaded.LapCloseSeconds - 0.8) < 1e-9,
+                    "LEDs: settings survive save and load");
+            var own = new LedConfig(); own.SetColour("rev1", 0x00FF00);
+            T.Check(ShiftLights.Compute(7100, 7000, 8000, 0, own)[0] == ShiftLights.Green, "LEDs: own colour for the shift lights");
+        }
+        {
+            Func<int, int, int, int, float, Telemetry> tel = (lap, total, last, best, fuel) =>
+                new Telemetry { Valid = true, Flags = Telemetry.FlagOnTrack, CarMs = 30, Rpm = 5000, Lap = lap, TotalLaps = total,
+                                LastLapMs = last, BestLapMs = best, Fuel = fuel, FuelCapacity = 100 };
+            var cfg = new LedConfig();
+            var none = new Effects();
+            Func<ushort[], int> litCount = a => a.Count(v => v != 0);
+
+            // lock-up on the left, from the bottom up; nothing at walking pace; a switched-off effect stays dark
+            var sl = new SideLights();
+            sl.Update(true, tel(1, 0, -1, -1, 100), none, 0, cfg);
+            var lk = sl.Update(true, tel(1, 0, -1, -1, 100), new Effects { Lockup = 0.4f }, 0.016, cfg);
+            T.Check(lk[2] == cfg.Wheel("lock") && lk[1] == cfg.Wheel("lock") && lk[0] == 0 && lk[5] == cfg.Wheel("lock") && lk[4] == cfg.Wheel("lock") && litCount(lk) == 4,
+                    "side LEDs: lock-up fills both sides from the bottom");
+            var both = sl.Update(true, tel(1, 0, -1, -1, 100), new Effects { Lockup = 0.2f, Wheelspin = 0.9f }, 0.5, cfg);
+            T.Check(both[0] == cfg.Wheel("spin") && both[3] == cfg.Wheel("spin") && litCount(both) == 6, "side LEDs: lock-up and wheelspin at once = the stronger one");
+            var slow = tel(1, 0, -1, -1, 100); slow.CarMs = 1;
+            var sl2 = new SideLights(); sl2.Update(true, slow, none, 0, cfg);
+            T.Check(litCount(sl2.Update(true, slow, new Effects { Lockup = 1, Wheelspin = 1 }, 0.016, cfg)) == 0, "side LEDs: no slip lights below 10 km/h");
+            var off = new LedConfig(); off.SetOn("spin", false);
+            var sl3 = new SideLights(); sl3.Update(true, tel(1, 0, -1, -1, 100), none, 0, off);
+            T.Check(litCount(sl3.Update(true, tel(1, 0, -1, -1, 100), new Effects { Wheelspin = 1 }, 0.016, off)) == 0, "side LEDs: a switched-off effect stays dark");
+            var lockOnly = sl3.Update(true, tel(1, 0, -1, -1, 100), new Effects { Wheelspin = 1, Lockup = 0.3f }, 1.0, off);
+            T.Check(litCount(lockOnly) == 2 && lockOnly[2] == off.Wheel("lock"), "side LEDs: with wheelspin off, a weaker lock-up still shows");
+
+            // lap times: nothing after the first lap, then best / close / slower
+            var lt = new SideLights(); double t0 = 100;
+            lt.Update(true, tel(1, 0, -1, -1, 100), none, t0, cfg);
+            var a1 = lt.Update(true, tel(2, 0, 90000, 90000, 100), none, t0 += 1, cfg);
+            T.Check(litCount(a1) == 0, "lap time: nothing after the first lap (no best yet)");
+            var a2 = lt.Update(true, tel(3, 0, 89500, 89500, 100), none, t0 += 90, cfg);
+            var a3 = lt.Update(true, tel(4, 0, 89800, 89500, 100), none, t0 += 90, cfg);
+            var a4 = lt.Update(true, tel(5, 0, 91000, 89500, 100), none, t0 += 90, cfg);
+            var a5 = lt.Update(true, tel(5, 0, 91000, 89500, 100), none, t0 += 2.5, cfg);
+            T.Check(a2[0] == cfg.Wheel("lap_best") && litCount(a2) == 6 && a3[0] == cfg.Wheel("lap_close") && a4[0] == cfg.Wheel("lap_slow") && litCount(a5) == 0,
+                    "lap time: green for a best lap, yellow within 0.5 s, red when slower, then off");
+
+            // last lap: white after the lap-time light; finish: checkered when the counter passes the race laps
+            var race = new SideLights(); double r0 = 0;
+            race.Update(true, tel(2, 3, 90000, 90000, 100), none, r0, cfg);
+            var rb1 = race.Update(true, tel(3, 3, 90500, 90000, 100), none, r0 += 90, cfg);
+            var rb2 = race.Update(true, tel(3, 3, 90500, 90000, 100), none, r0 += 2.5, cfg);
+            T.Check(rb1[0] == cfg.Wheel("lap_close") && rb2[0] == cfg.Wheel("lastlap") && litCount(rb2) == 6, "last lap: white after the lap-time light");
+            var rb3 = race.Update(true, tel(4, 3, 89000, 89000, 100), none, r0 += 90, cfg);
+            T.Check(litCount(rb3) == 3 && (rb3[0] == cfg.Wheel("finish") || rb3[1] == cfg.Wheel("finish")), "finish: checkered pattern when the race is over");
+            var race2 = new SideLights();
+            race2.Update(true, tel(3, 3, 90000, 90000, 100), none, 0, cfg);
+            race2.Update(true, tel(3, 3, 90000, 90000, 100), none, 20, cfg);
+            var c1 = race2.Update(true, tel(3, 3, 89000, 89000, 100), none, 90, cfg);
+            T.Check(litCount(c1) == 3, "finish: also when GT7 keeps the counter on the last lap");
+
+            // fuel: yellow below 3 laps, red below 2; none if it lasts to the end or nothing is used; refuelling doesn't count
+            var fu = new SideLights();
+            fu.Update(true, tel(1, 0, -1, -1, 60), none, 0, cfg);
+            fu.Update(true, tel(2, 0, 90000, 90000, 50), none, 90, cfg);
+            T.Check(fu.FuelLevel == 0 && Math.Abs(fu.FuelLapsLeft - 5) < 0.01, "fuel: 5 laps left = no warning");
+            var fw = new SideLights();
+            fw.Update(true, tel(1, 0, -1, -1, 40), none, 0, cfg);
+            var w1 = fw.Update(true, tel(2, 0, 90000, 90000, 25), none, 90, cfg);       // 15 a lap, 1.7 laps left
+            T.Check(fw.FuelLevel == 2 && w1[2] == cfg.Wheel("fuel_low") && w1[5] == cfg.Wheel("fuel_low"), "fuel: red below 2 laps");
+            var fy = new SideLights(); fy.Update(true, tel(1, 0, -1, -1, 50), none, 0, cfg); fy.Update(true, tel(2, 0, 90000, 90000, 40), none, 90, cfg);
+            fy.Update(true, tel(2, 0, 90000, 90000, 25), none, 100, cfg);  // 25 left at 10 a lap = 2.5 laps
+            T.Check(fy.FuelLevel == 1, "fuel: yellow between 2 and 3 laps");
+            var fe = new SideLights(); fe.Update(true, tel(1, 3, -1, -1, 50), none, 0, cfg); fe.Update(true, tel(2, 3, 90000, 90000, 35), none, 90, cfg);   // 2.3 laps left, 2 to go
+            T.Check(fe.FuelLevel == 0, "fuel: no warning when it lasts to the finish");
+            var fn = new SideLights(); fn.Update(true, tel(1, 0, -1, -1, 100), none, 0, cfg); fn.Update(true, tel(2, 0, 90000, 90000, 100), none, 90, cfg);
+            T.Check(fn.FuelLevel == 0, "fuel: no warning without fuel use");
+            var fr = new SideLights(); fr.Update(true, tel(1, 0, -1, -1, 30), none, 0, cfg);
+            fr.Update(true, tel(1, 0, -1, -1, 90), none, 30, cfg);        // refuelled in the pits
+            fr.Update(true, tel(2, 0, 90000, 90000, 80), none, 90, cfg);
+            T.Check(Math.Abs(fr.FuelLapsLeft - 8) < 0.01, "fuel: a refuel doesn't spoil the consumption");
+
+            // LED test: one side LED after another, then it ends
+            ushort[] rv, sd;
+            SideLights.Demo("order", 0.1, cfg, out rv, out sd); bool first = sd[0] != 0 && litCount(sd) == 1;
+            SideLights.Demo("order", 3.1, cfg, out rv, out sd); bool lastOn = sd[5] != 0 && litCount(sd) == 1;
+            T.Check(first && lastOn && !SideLights.Demo("order", 4, cfg, out rv, out sd), "LED test: side LEDs one after another, then it ends");
+        }
+
+        {
+            // the wheel counts its side LEDs right bottom..top, then left bottom..top (checked on a Formula V2)
+            var w = FanatecLeds.SideToWheel(new ushort[] { 1, 2, 3, 4, 5, 6 });   // left top, mid, bottom, right top, mid, bottom
+            T.Check(w[0] == 6 && w[2] == 4 && w[3] == 3 && w[5] == 1, "side LEDs: right bottom is the wheel's first LED, left top its last");
+        }
+
+        {
+            // gear on the display: seven-segment bytes as hid-fanatecff sends them
+            var g3 = Display7.Encode("3"); var gr = Display7.Encode("R"); var n123 = Display7.Encode("123"); var blank = Display7.Encode("");
+            T.Check(g3[0] == 0 && g3[1] == 79 && g3[2] == 0 && gr[1] == 80 && n123[0] == 6 && n123[1] == 91 && n123[2] == 79 && blank[0] + blank[1] + blank[2] == 0,
+                    "display: gear in the middle, 3 characters as they are, blank");
+            T.Check(Display7.Encode("1.5")[1] == (6 | Display7.Dot) && Display7.Encode("N")[1] == 84, "display: dot after a character, N for neutral");
+            var gc = new LedConfig { Gear = false }; var gl = new LedConfig();
+            foreach (var line in gc.Format()) { int eq = line.IndexOf('='); gl.Parse(line.Substring(0, eq), line.Substring(eq + 1)); }
+            T.Check(!gl.Gear && Display7.Demo(0.5) == "123" && Display7.Demo(1.1) == "R", "display: setting saved, test shows 123 then the gears");
+        }
+
         Console.WriteLine(T.Fails == 0 ? "ALL CORE TESTS PASSED (" + T.Passes + ")" : T.Fails + " CORE TESTS FAILED");
         return T.Fails == 0 ? 0 : 1;
     }

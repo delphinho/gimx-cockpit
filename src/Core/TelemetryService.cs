@@ -32,6 +32,25 @@ namespace GimxCockpit.Core
         public void StopEffectTest() { testEffect = null; }         // diagnostic fixed test vibration
         public long FfbPacketsSent;
 
+        // ---- shift lights on a Fanatec wheel (used from the service thread only) ----
+        readonly FanatecLeds leds = new FanatecLeds();
+        readonly SideLights side = new SideLights();
+        ushort[] lastLeds, lastSide;
+        DateTime nextLedScan = DateTime.MinValue, lastLedSend = DateTime.MinValue, ledTestStart = DateTime.MinValue;
+        readonly System.Diagnostics.Stopwatch ledClock = System.Diagnostics.Stopwatch.StartNew();
+        volatile string ledTest;                       // effect being tested on the LEDs, null = none
+        public volatile bool LedFound;                 // a Fanatec wheel with LEDs is connected
+        public volatile string LedDevice = "";
+        public int FuelLevel { get { return side.FuelLevel; } }
+        public double FuelLapsLeft { get { return side.FuelLapsLeft; } }
+        /// <summary>Shows one LED effect for a few seconds: rev, lock, spin, fuel, lastlap, finish, laptime, or order (which side LED is which).</summary>
+        public void StartLedTest(string effect) { ledTestStart = DateTime.UtcNow; ledTest = effect; }
+        public void StopLedTest() { ledTest = null; }
+        public string LedTest { get { return ledTest; } }
+        bool LedsWanted { get { return settings != null && (settings.WheelShiftLights || settings.Leds.AnySideOn || settings.Leds.Gear); } }
+        string lastDisplay;
+        public volatile bool DisplayFound;             // the wheel base's interface for the display command was found
+
         Thread loop;
         volatile bool stop;
 
@@ -59,6 +78,74 @@ namespace GimxCockpit.Core
             stop = true;
             try { ffb.SendOff(); ffb.Close(); } catch (Exception) { }
             try { Rx.Stop(); } catch (Exception) { }
+            Thread.Sleep(30);   // let the loop finish its tick before the LEDs are switched off
+            try { if (leds.Found) { leds.Send(new ushort[ShiftLights.Count]); leds.SendSide(new ushort[SideLights.Count]); if (lastDisplay != null) leds.SendDisplay(""); } leds.Close(); } catch (Exception) { }
+        }
+
+        // the wheel's LEDs: GT7's shift lights on the rev LEDs, the other effects on the side LEDs.
+        // Nothing is sent when every LED effect is off, so other software (the Fanatec App) can use the LEDs.
+        void UpdateLeds(Telemetry t, Effects e)
+        {
+            var now = DateTime.UtcNow;
+            if (!LedsWanted)
+            {
+                if (leds.Found)
+                {
+                    if (lastLeds != null) leds.Send(new ushort[ShiftLights.Count]);
+                    if (lastSide != null) leds.SendSide(new ushort[SideLights.Count]);
+                    if (lastDisplay != null) leds.SendDisplay("");
+                    leds.Close();
+                }
+                lastLeds = lastSide = null; lastDisplay = null; LedFound = false; DisplayFound = false; ledTest = null;
+                return;
+            }
+            if (!leds.Found)
+            {
+                LedFound = false;
+                if (now < nextLedScan) return;
+                nextLedScan = now.AddSeconds(5);          // look for the wheel again every 5 s (plugged in later, reconnected)
+                if (!leds.Open()) return;
+                lastLeds = lastSide = null; lastDisplay = null;
+                LedDevice = leds.DeviceInfo ?? "";
+                DisplayFound = leds.DisplayFound;
+            }
+            LedFound = true;
+            var cfg = settings.Leds;
+            double secs = ledClock.Elapsed.TotalSeconds;
+            bool live = Rx.Connected && t.Valid;
+            ushort[] sc = side.Update(live, t, e, secs, cfg);     // always, so laps and fuel are tracked during a test too
+            ushort[] c;
+            string test = ledTest;
+            ushort[] tr, ts;
+            double testT = (now - ledTestStart).TotalSeconds;
+            // the gear on the display: blank in menus; null = leave the display alone
+            string disp = cfg.Gear ? (live && t.Rpm > 1f ? t.GearText : "") : null;
+            if (test == "gear" && testT < Display7.DemoSeconds) { c = new ushort[ShiftLights.Count]; sc = new ushort[SideLights.Count]; disp = Display7.Demo(testT); }
+            else if (test != null && test != "gear" && SideLights.Demo(test, testT, cfg, out tr, out ts)) { c = tr; sc = ts; }
+            else
+            {
+                if (test != null) ledTest = null;
+                c = settings.WheelShiftLights && live && t.Rpm > 1f
+                    ? ShiftLights.Compute(t.Rpm, t.MinAlertRpm, t.MaxAlertRpm, secs, cfg)
+                    : new ushort[ShiftLights.Count];
+            }
+            // send on every change, and once a second anyway (in case something else wrote to the LEDs)
+            bool refresh = (now - lastLedSend).TotalSeconds >= 1;
+            bool ok = true;
+            if (refresh || !ShiftLights.Same(c, lastLeds)) { ok = leds.Send(c); if (ok) lastLeds = c; }
+            if (ok && (refresh || !ShiftLights.Same(sc, lastSide))) { ok = leds.SendSide(sc); if (ok) lastSide = sc; }
+            if (ok && leds.DisplayFound)
+            {
+                // switched off: blank it once, then leave it alone
+                string want = disp ?? (lastDisplay != null ? "" : null);
+                if (want != null && (refresh || want != lastDisplay))
+                {
+                    if (leds.SendDisplay(want)) lastDisplay = disp == null ? null : want;
+                    else { lastDisplay = null; DisplayFound = false; }
+                }
+            }
+            if (!ok) { lastLeds = lastSide = null; LedFound = false; nextLedScan = now.AddSeconds(2); }
+            else if (refresh) lastLedSend = now;
         }
 
         static float G(double gain) { return (float)(gain < 0 ? 0 : gain > 2 ? 2 : gain); }
@@ -81,13 +168,14 @@ namespace GimxCockpit.Core
             // the wheel-button toggle is handled in MainForm (physical input watcher), like the reconnect button
 
             // the receiver runs while the tab needs it, while FFB is on, or while recording
-            bool needRx = hasIp && (DisplayWanted || ffbOn || FfbTest);
+            bool needRx = hasIp && (DisplayWanted || ffbOn || FfbTest || (LedsWanted && LedFound));
             if (needRx && !Rx.Running) Rx.Start(ip);
             else if (!needRx && Rx.Running && !Rx.Recording) Rx.Stop();
 
             // force feedback output
             Telemetry lt; Effects le;
             Rx.GetLatest(out lt, out le);
+            UpdateLeds(lt, le);
             // the strengths of the car being driven: a Gr.1-Gr.4 car's own, otherwise the standard ones
             FfbTuning tu = settings != null ? settings.EffectiveTuning(lt.Valid ? lt.CarId : 0) : new FfbTuning();
             float strength = (float)tu.Strength;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -58,6 +59,12 @@ namespace GimxCockpit.UI
         readonly FlatButton carReset = new FlatButton("Reset to standard", Theme.Border) { Width = 150, Height = 28 };
         readonly CheckBox perCar = new CheckBox { Text = "Remember settings per car (Gr.1–Gr.4)", AutoSize = true, ForeColor = Theme.Text, UseMnemonic = false };
         readonly CheckBox alsoStd = new CheckBox { Text = "Also change my standard settings", AutoSize = true, ForeColor = Theme.Text, UseMnemonic = false };
+        readonly Label ledState = new Label { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+        readonly FlatButton ledOrderBtn = new FlatButton("Which LED is which?") { Width = 170, Height = 28 };
+        readonly FlatButton ledDefaultsBtn = new FlatButton("Default colours") { Width = 140, Height = 28 };
+        sealed class LedRow { public string Key; public CheckBox Check; public FlatButton Test; public List<Panel> Swatches = new List<Panel>(); }
+        readonly List<LedRow> ledRows = new List<LedRow>();
+        bool lastLedFound; string lastLedText, lastLedTest = "";
         readonly FlowLayoutPanel savedList = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, BackColor = Theme.Panel, Margin = new Padding(0) };
 
         static BarMeter Bar(string caption, Color c, bool centered = false)
@@ -139,6 +146,26 @@ namespace GimxCockpit.UI
             flow.Controls.Add(statusHost);
             flow.Controls.Add(Section("Cars with their own settings"));
             flow.Controls.Add(savedList);
+
+            flow.Controls.Add(Section("LEDs of a Fanatec wheel on this PC (also SRM kit)"));
+            var ledStateHost = new Panel { Height = 36, BackColor = Theme.Panel };
+            ledStateHost.Controls.Add(ledState);
+            flow.Controls.Add(ledStateHost);
+            flow.Controls.Add(LedEffectRow("rev", "Shift lights (top LEDs)", new[] { "rev1", "rev2", "rev3", "revlimit" }));
+            flow.Controls.Add(LedEffectRow("lock", "Lock-up (side LEDs)", new[] { "lock" }));
+            flow.Controls.Add(LedEffectRow("spin", "Wheelspin (side LEDs)", new[] { "spin" }));
+            flow.Controls.Add(LedEffectRow("fuel", "Fuel for < 3 / < 2 laps (bottom LEDs)", new[] { "fuel_warn", "fuel_low" }));
+            flow.Controls.Add(LedEffectRow("lastlap", "Last lap (side LEDs, 3 s)", new[] { "lastlap" }));
+            flow.Controls.Add(LedEffectRow("finish", "Finish (side LEDs, checkered)", new[] { "finish" }));
+            flow.Controls.Add(LedEffectRow("laptime", "Lap time: best / close / slower", new[] { "lap_best", "lap_close", "lap_slow" }));
+            flow.Controls.Add(LedEffectRow("gear", "Gear on the wheel's display", new string[0]));
+            var ledButtons = new FlowLayoutPanel { Height = 36, WrapContents = false, BackColor = Theme.Panel, Padding = new Padding(0, 4, 0, 0) };
+            ledOrderBtn.Margin = new Padding(0, 0, 8, 0); ledDefaultsBtn.Margin = new Padding(0);
+            new ToolTip().SetToolTip(ledOrderBtn, "Lights the six side LEDs one after another");
+            ledOrderBtn.Click += (s, e) => ToggleLedTest("order");
+            ledDefaultsBtn.Click += (s, e) => { app.Settings.Leds.ResetColours(); app.Settings.Save(); RefreshLedSwatches(); };
+            ledButtons.Controls.Add(ledOrderBtn); ledButtons.Controls.Add(ledDefaultsBtn);
+            flow.Controls.Add(ledButtons);
 
             flow.Controls.Add(Section("Record a lap to CSV (for tuning the effects)"));
             var recHost = new Panel { Height = 34, BackColor = Theme.Panel };
@@ -390,6 +417,110 @@ namespace GimxCockpit.UI
             RebuildSavedList();
         }
 
+        // one LED effect: on/off, its colours (click to change), the lap-time threshold, and a test button
+        Control LedEffectRow(string key, string text, string[] colourKeys)
+        {
+            var row = new FlowLayoutPanel { Height = 32, WrapContents = false, BackColor = Theme.Panel, Margin = new Padding(0) };
+            var r = new LedRow { Key = key };
+            r.Check = new CheckBox { Text = text, AutoSize = false, Width = 290, Height = 26, ForeColor = Theme.Text, UseMnemonic = false, Margin = new Padding(0, 3, 6, 0),
+                                     Checked = LedEffectOn(key) };
+            r.Check.CheckedChanged += (s, e) =>
+            {
+                if (key == "rev") app.Settings.WheelShiftLights = r.Check.Checked;
+                else if (key == "gear") app.Settings.Leds.Gear = r.Check.Checked;
+                else app.Settings.Leds.SetOn(key, r.Check.Checked);
+                app.Settings.Save();
+                lastLedText = null; UpdateLedUi();
+            };
+            row.Controls.Add(r.Check);
+            var tip = new ToolTip();
+            // fixed-width columns, so the test buttons line up
+            var swatches = new FlowLayoutPanel { Width = 120, Height = 30, WrapContents = false, BackColor = Theme.Panel, Margin = new Padding(0) };
+            var extra = new FlowLayoutPanel { Width = 118, Height = 30, WrapContents = false, BackColor = Theme.Panel, Margin = new Padding(0) };
+            row.Controls.Add(swatches); row.Controls.Add(extra);
+            foreach (var ck in colourKeys)
+            {
+                string colourKey = ck;
+                var sw = new Panel { Width = 24, Height = 22, Margin = new Padding(0, 5, 5, 0), Cursor = Cursors.Hand, BorderStyle = BorderStyle.FixedSingle, Tag = colourKey };
+                tip.SetToolTip(sw, "Click to choose the colour");
+                sw.Click += (s, e) => PickLedColour(key, colourKey);
+                r.Swatches.Add(sw);
+                swatches.Controls.Add(sw);
+            }
+            if (key == "laptime")
+            {
+                var close = new NumericUpDown { Minimum = 0, Maximum = 5, DecimalPlaces = 1, Increment = 0.1m, Width = 52, Margin = new Padding(0, 4, 2, 0),
+                                                Value = (decimal)Math.Max(0, Math.Min(5, app.Settings.Leds.LapCloseSeconds)) };
+                tip.SetToolTip(close, "\"Close\" (yellow) = at most this many seconds slower than your best lap");
+                close.ValueChanged += (s, e) => { app.Settings.Leds.LapCloseSeconds = (double)close.Value; app.Settings.Save(); };
+                extra.Controls.Add(close);
+                extra.Controls.Add(new Label { Text = "s = close", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 8, 6, 0) });
+            }
+            r.Test = new FlatButton("▶") { Width = 30, Height = 28, Margin = new Padding(0, 2, 0, 0) };
+            tip.SetToolTip(r.Test, "Show this effect on the wheel for a few seconds");
+            r.Test.Click += (s, e) => ToggleLedTest(key);
+            row.Controls.Add(r.Test);
+            ledRows.Add(r);
+            RefreshLedSwatches();
+            return row;
+        }
+
+        bool LedEffectOn(string key)
+        {
+            return key == "rev" ? app.Settings.WheelShiftLights : key == "gear" ? app.Settings.Leds.Gear : app.Settings.Leds.On(key);
+        }
+
+        void ToggleLedTest(string key)
+        {
+            if (app.Telemetry.LedTest == key) app.Telemetry.StopLedTest(); else app.Telemetry.StartLedTest(key);
+            UpdateLedUi();
+        }
+
+        void PickLedColour(string effect, string colourKey)
+        {
+            int rgb = app.Settings.Leds.Colour(colourKey);
+            using (var dlg = new ColorDialog { FullOpen = true, AnyColor = true, Color = Color.FromArgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF) })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                app.Settings.Leds.SetColour(colourKey, (dlg.Color.R << 16) | (dlg.Color.G << 8) | dlg.Color.B);
+            }
+            app.Settings.Save();
+            RefreshLedSwatches();
+            if (app.Telemetry.LedFound) app.Telemetry.StartLedTest(effect);   // show the new colour on the wheel
+        }
+
+        void RefreshLedSwatches()
+        {
+            foreach (var r in ledRows)
+                foreach (var sw in r.Swatches)
+                {
+                    int rgb = app.Settings.Leds.Colour((string)sw.Tag);
+                    sw.BackColor = Color.FromArgb((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+                }
+        }
+
+        void UpdateLedUi()
+        {
+            var st = app.Settings;
+            bool on = st.WheelShiftLights || st.Leds.AnySideOn || st.Leds.Gear, found = app.Telemetry.LedFound;
+            string text = !on ? "All LED effects are off: GIMX Cockpit leaves the wheel's LEDs alone."
+                : found ? "Wheel found (" + app.Telemetry.LedDevice + (app.Telemetry.DisplayFound ? ", with display output" : ", no display output") + "). Close the Fanatec App while driving, it controls the LEDs too."
+                : "No Fanatec wheel found. Plug in its USB cable; GIMX Cockpit looks for it every few seconds.";
+            string test = app.Telemetry.LedTest ?? "";
+            if (found == lastLedFound && text == lastLedText && test == lastLedTest) return;
+            lastLedFound = found; lastLedText = text; lastLedTest = test;
+            ledState.Text = text;
+            ledState.ForeColor = on && found ? Theme.Ok : Theme.Muted;
+            foreach (var r in ledRows)
+            {
+                bool effOn = LedEffectOn(r.Key);
+                r.Test.Enabled = found && effOn;
+                r.Test.Text = test == r.Key ? "■" : "▶";
+            }
+            ledOrderBtn.Enabled = found;
+            ledOrderBtn.Text = test == "order" ? "Stop" : "Which LED is which?";
+        }
+
         string savedListKey;
         void RebuildSavedList()
         {
@@ -435,6 +566,7 @@ namespace GimxCockpit.UI
             rx.GetLatest(out t, out e);
             UpdateWheels(rx.Connected, t);
             UpdateEffectTestUi();
+            UpdateLedUi();
 
             if (app.Telemetry.FfbEnabled != lastFfbEnabled || app.Telemetry.FfbTest != lastFfbTest)
             {

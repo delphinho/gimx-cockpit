@@ -166,6 +166,41 @@ cars** the strengths are kept per car:
 The car names and groups come from the [gt7info](https://github.com/ddm999/gt7info) car list that is built into the
 app. A car GT7 added after that list is shown as *Car #number* and uses the standard settings.
 
+### 4.5 LEDs and display of a Fanatec wheel
+
+With a Fanatec steering wheel connected to the PC over USB (for example converted with an SRM kit), GIMX Cockpit
+drives the wheel's LEDs and display from the GT7 telemetry. Only Fanatec wheels are supported. Every effect can be
+switched on or off, has its own colours (click a colour field to choose another one) and a ▶ button that shows it on the wheel for a
+few seconds. **Default colours** puts all colours back.
+
+| Effect | LEDs | What it shows |
+|---|---|---|
+| **Shift lights** | 9 top LEDs | GT7's shift-light range of the car: the LEDs fill up across it (3 yellow, 3 red, 3 blue) and blink blue at the top |
+| **Lock-up** | 3 left and 3 right | A locking wheel: 1 to 3 LEDs on each side from the bottom up, by how much it locks |
+| **Wheelspin** | 3 left and 3 right | The same for wheelspin; when both happen at once, the stronger one shows |
+| **Fuel** | bottom left and right | Yellow when the fuel lasts for less than 3 laps, red for less than 2; nothing if it lasts to the finish |
+| **Last lap** | all 6 side LEDs | White for 3 s when the last lap of a race begins |
+| **Finish** | all 6 side LEDs | A white checkered pattern for 5 s at the end of the race |
+| **Gear** | display | The gear (R, N, 1-8) on the wheel's display; blank in menus |
+| **Lap time** | all 6 side LEDs | For 2 s after each lap: green = best lap, yellow = at most 0.5 s slower (adjustable), red = slower |
+
+- When several effects want the same LEDs, the finish comes first, then lock-up or wheelspin, then lap time and last lap,
+  then fuel. Lock-up and wheelspin stay dark below about 10 km/h.
+- The fuel use per lap is measured over the last three laps; before the first full lap the warning goes by the tank
+  level (yellow below 10 %, red below 5 %). A lap with a pit stop doesn't count. Without fuel use there is no warning.
+- GT7 sends only the last and the best lap time, so the lap-time light comes at the line, not during the lap. Whether
+  GT7 counts invalid laps in the best lap is not known.
+- GT7 sends no race flags and no start lights, so the side LEDs can't show those.
+- **Which LED is which?** lights the six side LEDs one after another.
+- The gear uses Fanatec's command for the 3-character display (also shown by wheels with an OLED). Its ▶ test shows
+  "123", then the gears.
+- With all effects off, GIMX Cockpit leaves the LEDs alone (for the Fanatec App, for example). Close the Fanatec App
+  while driving: it controls the same LEDs.
+- GIMX Cockpit looks for the wheel every few seconds, so it can be plugged in at any time. The PS5 and GIMX are not
+  involved: the LEDs are driven from the GT7 telemetry on the PC.
+- It uses the LED and display commands of Fanatec wheels and was tested on a ClubSport Steering Wheel Formula V2 /
+  Podium F1 rim with an SRM USB kit (firmware 7.x): rev LEDs, side LEDs and the gear on its OLED.
+
 **Record CSV** writes the telemetry and the computed effects of a lap to a CSV file in the `recordings`
 folder next to `GimxCockpit.exe`. It is meant for tuning the effects.
 

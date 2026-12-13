@@ -24,6 +24,12 @@ namespace GimxCockpit.Core
         public int CarId;            // GT7 car id (0x124); names and groups: CarDb
         public float MinAlertRpm;
         public float MaxAlertRpm;
+        public float Fuel, FuelCapacity;   // litres (for electric cars GT7 sends the charge on the same scale)
+        public int Lap, TotalLaps;         // lap counter (0 before the start), laps of the race (0 = no lap limit)
+        public int BestLapMs, LastLapMs;   // -1 = none yet
+        public int Flags;                  // GT7 status bits, see the Flag* constants
+        public const int FlagOnTrack = 1, FlagPaused = 2, FlagLoading = 4;
+        public bool Driving { get { return (Flags & FlagOnTrack) != 0 && (Flags & (FlagPaused | FlagLoading)) == 0; } }
         // packet B (motion) – only present when HasMotion is true
         public bool HasMotion;
         public float SteerAngle;     // in-game steering wheel rotation, radians, as GT7 sends it: positive = turned LEFT
@@ -396,6 +402,13 @@ namespace GimxCockpit.Core
             t.CarId = BitConverter.ToInt32(p, 0x124);
             t.MinAlertRpm = BitConverter.ToInt16(p, 0x88);
             t.MaxAlertRpm = BitConverter.ToInt16(p, 0x8A);
+            t.Fuel = F(p, 0x44);
+            t.FuelCapacity = F(p, 0x48);
+            t.Lap = BitConverter.ToInt16(p, 0x74);
+            t.TotalLaps = BitConverter.ToInt16(p, 0x76);
+            t.BestLapMs = BitConverter.ToInt32(p, 0x78);
+            t.LastLapMs = BitConverter.ToInt32(p, 0x7C);
+            t.Flags = BitConverter.ToUInt16(p, 0x8E);
             // packet B (motion) fields, right after packet A's 296 bytes (offsets inferred, verify visually)
             if (p.Length >= PacketSizeB)
             {

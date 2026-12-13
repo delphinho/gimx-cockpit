@@ -30,7 +30,9 @@ namespace GimxCockpit.Core
         // effect strengths of single racing cars (Gr.1-Gr.4), by GT7 car id; all other cars use the fields above
         public bool PerCarFfb = true;
         public bool AlsoChangeStandard = false;
-        public bool CheckUpdates = true;          // ask GitHub at start whether a newer release exists   // slider moves on a Gr.1-Gr.4 car change the standard settings too
+        public bool CheckUpdates = true;
+        public bool WheelShiftLights = true;      // GT7's shift lights on the rev LEDs of a Fanatec wheel on this PC
+        public readonly LedConfig Leds = new LedConfig();   // the other LED effects (side LEDs) and all LED colours
         public readonly Dictionary<int, FfbTuning> CarTunings = new Dictionary<int, FfbTuning>();
         readonly object tuningGate = new object();
         public InputRef FfbToggleButton;           // wheel button that toggles the telemetry effects, null = none
@@ -77,10 +79,12 @@ namespace GimxCockpit.Core
                     case "per_car_ffb": s.PerCarFfb = v != "0"; break;
                     case "also_change_standard": s.AlsoChangeStandard = v == "1"; break;
                     case "check_updates": s.CheckUpdates = v != "0"; break;
+                    case "wheel_shift_lights": s.WheelShiftLights = v != "0"; break;
                     case "restart_delay":
                         int d; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out d)) s.RestartDelaySeconds = Math.Max(1, Math.Min(60, d));
                         break;
                     default:
+                        if (s.Leds.Parse(k, v)) break;
                         int car;
                         if (k.StartsWith("car_", StringComparison.Ordinal)
                             && int.TryParse(k.Substring(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out car) && car > 0)
@@ -205,7 +209,9 @@ namespace GimxCockpit.Core
                 "per_car_ffb=" + (PerCarFfb ? "1" : "0"),
                 "also_change_standard=" + (AlsoChangeStandard ? "1" : "0"),
                 "check_updates=" + (CheckUpdates ? "1" : "0"),
+                "wheel_shift_lights=" + (WheelShiftLights ? "1" : "0"),
             };
+            lines.AddRange(Leds.Format());
             lock (tuningGate)
                 foreach (var kv in CarTunings.OrderBy(kv => kv.Key))
                     lines.Add("car_" + kv.Key.ToString(CultureInfo.InvariantCulture) + "=" + kv.Value.Format());
