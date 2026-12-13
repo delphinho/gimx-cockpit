@@ -21,6 +21,7 @@ def packet(tms):
     p[0x90] = (5 << 4) | 4                                    # 4th gear, suggested 5th
     p[0x91] = 178                                             # throttle 70 %, like readme-gimx.sh
     p[0x92] = 0                                               # brake
+    struct.pack_into('<i', p, 0x124, 3405)                    # car id: Audi R8 LMS Evo '19 (Gr.3)
     struct.pack_into('<h', p, 0x88, 7000)                     # rev alert min
     struct.pack_into('<h', p, 0x8A, 8000)                     # rev alert max
     radius = 0.33

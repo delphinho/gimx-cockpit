@@ -21,6 +21,7 @@ namespace GimxCockpit.Core
         public float[] WheelGround;  // contact-patch speed, m/s (wheelRps * tyreRadius): FL,FR,RL,RR
         public float[] Susp;         // suspension height: FL,FR,RL,RR
         public float[] TyreTemp;     // tyre surface temperature, °C: FL,FR,RL,RR
+        public int CarId;            // GT7 car id (0x124); names and groups: CarDb
         public float MinAlertRpm;
         public float MaxAlertRpm;
         // packet B (motion) – only present when HasMotion is true
@@ -38,7 +39,7 @@ namespace GimxCockpit.Core
 
     public struct Effects
     {
-        public float EngineAmp, EngineHz, RevLimit, Wheelspin, Lockup, Kerb, Shift;
+        public float EngineAmp, EngineHz, RevLimit, Wheelspin, Lockup, Kerb, Shift, Impact;
     }
 
     public class EffectSettings
@@ -55,7 +56,12 @@ namespace GimxCockpit.Core
         // from LimiterKerbStart of the shift-light range (1 = last light) the kerb channel is cut by up to LimiterKerbCut
         public float LimiterKerbStart = 0.9f;
         public float LimiterKerbCut = 0.85f;
-        public float HeaveGain = 0.07f;      // vertical acceleration (bumps/kerbs) -> kerb channel; ~14 m/s² = full
+        public float HeaveGain = 0.07f;
+        // impact: a sudden jump of the horizontal acceleration (packet B) against its last ~0.15 s.
+        // Normal laps stay below ~14 m/s² (hardest braking, kerb run-offs); a hit on a wall or car goes far above.
+        public float ImpactStart = 18f;      // m/s² of sudden change before anything is felt
+        public float ImpactFull = 45f;       // m/s² of sudden change = full impact
+        public float ImpactDecay = 0.18f;    // s, how fast the jolt dies away      // vertical acceleration (bumps/kerbs) -> kerb channel; ~14 m/s² = full
         public float ShiftDecay = 0.12f;
         public float MoveThresholdMs = 2.0f;
     }
@@ -67,6 +73,7 @@ namespace GimxCockpit.Core
         float shift = 0;
         float[] lastSusp = null;
         float heaveEma = 0; bool heaveInit = false;
+        float swayEma = 0, surgeEma = 0, impact = 0; bool horizInit = false;
         public EffectModel(EffectSettings s) { S = s; }
         static float Clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
@@ -114,6 +121,20 @@ namespace GimxCockpit.Core
                 heaveEma += a * (t.Heave - heaveEma);
                 float bump = Clamp01(Math.Abs(t.Heave - heaveEma) * S.HeaveGain);
                 e.Kerb = Math.Max(e.Kerb, bump);
+            }
+            // impact: horizontal acceleration far off its short-term average, held as a decaying jolt
+            if (t.HasMotion)
+            {
+                if (!horizInit) { swayEma = t.Sway; surgeEma = t.Surge; horizInit = true; }
+                float a = dt > 0 ? Math.Min(1f, dt / 0.15f) : 0.1f;
+                swayEma += a * (t.Sway - swayEma);
+                surgeEma += a * (t.Surge - surgeEma);
+                float dx = t.Sway - swayEma, dz = t.Surge - surgeEma;
+                float dev = (float)Math.Sqrt(dx * dx + dz * dz);
+                float hit = Clamp01((dev - S.ImpactStart) / (S.ImpactFull - S.ImpactStart));
+                if (dt > 0) impact *= (float)Math.Exp(-dt / S.ImpactDecay);
+                if (hit > impact) impact = hit;
+                e.Impact = impact;
             }
             if (e.RevLimit > S.LimiterKerbStart)
                 e.Kerb *= 1f - S.LimiterKerbCut * Clamp01((e.RevLimit - S.LimiterKerbStart) / (1f - S.LimiterKerbStart));
@@ -175,7 +196,7 @@ namespace GimxCockpit.Core
                 string path = Path.Combine(folder, "gt7-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv");
                 var w = new StreamWriter(path);
                 w.AutoFlush = true;   // every row straight to disk, so nothing is lost on a crash or quit
-                string header = "ms,rpm,gear,speed_kmh,throttle,brake,slipFL,slipFR,slipRL,slipRR,suspFL,suspFR,suspRL,suspRR,tyreFL,tyreFR,tyreRL,tyreRR,eng,engHz,rev,spin,lock,kerb,shift,steerRad,sway,heave,surge";
+                string header = "ms,carId,rpm,gear,speed_kmh,throttle,brake,slipFL,slipFR,slipRL,slipRR,suspFL,suspFR,suspRL,suspRR,tyreFL,tyreFR,tyreRL,tyreRR,eng,engHz,rev,spin,lock,kerb,shift,impact,steerRad,sway,heave,surge";
                 w.WriteLine(header);
                 lock (csvLock) { csv = w; RecordedRows = 0; RecordPath = path; Recording = true; }
                 return path;
@@ -209,13 +230,13 @@ namespace GimxCockpit.Core
                 try
                 {
                     csv.WriteLine(
-                        ms + "," + ((int)t.Rpm) + "," + t.GearText + "," + ((int)(t.CarMs * 3.6f)) + "," +
+                        ms + "," + t.CarId + "," + ((int)t.Rpm) + "," + t.GearText + "," + ((int)(t.CarMs * 3.6f)) + "," +
                         F2(t.Throttle01) + "," + F2(t.Brake01) + "," +
                         F2(t.Slip(0)) + "," + F2(t.Slip(1)) + "," + F2(t.Slip(2)) + "," + F2(t.Slip(3)) + "," +
                         F3(t.Susp[0]) + "," + F3(t.Susp[1]) + "," + F3(t.Susp[2]) + "," + F3(t.Susp[3]) + "," +
                         F2(t.TyreTemp[0]) + "," + F2(t.TyreTemp[1]) + "," + F2(t.TyreTemp[2]) + "," + F2(t.TyreTemp[3]) + "," +
                         F2(e.EngineAmp) + "," + ((int)e.EngineHz) + "," + F2(e.RevLimit) + "," +
-                        F2(e.Wheelspin) + "," + F2(e.Lockup) + "," + F2(e.Kerb) + "," + F2(e.Shift) + "," +
+                        F2(e.Wheelspin) + "," + F2(e.Lockup) + "," + F2(e.Kerb) + "," + F2(e.Shift) + "," + F2(e.Impact) + "," +
                         F3(t.SteerAngle) + "," + F3(t.Sway) + "," + F3(t.Heave) + "," + F3(t.Surge));
                     RecordedRows++;
                 }
@@ -372,6 +393,7 @@ namespace GimxCockpit.Core
                 t.WheelGround[i] = Math.Abs(F(p, 0xA4 + i * 4) * F(p, 0xB4 + i * 4));
                 t.Susp[i] = F(p, 0xC4 + i * 4);
             }
+            t.CarId = BitConverter.ToInt32(p, 0x124);
             t.MinAlertRpm = BitConverter.ToInt16(p, 0x88);
             t.MaxAlertRpm = BitConverter.ToInt16(p, 0x8A);
             // packet B (motion) fields, right after packet A's 296 bytes (offsets inferred, verify visually)

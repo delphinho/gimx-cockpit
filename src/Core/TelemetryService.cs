@@ -72,7 +72,11 @@ namespace GimxCockpit.Core
             else if (!needRx && Rx.Running && !Rx.Recording) Rx.Stop();
 
             // force feedback output
-            float strength = settings != null ? (float)settings.FfbStrength : 0.35f;
+            Telemetry lt; Effects le;
+            Rx.GetLatest(out lt, out le);
+            // the strengths of the car being driven: a Gr.1-Gr.4 car's own, otherwise the standard ones
+            FfbTuning tu = settings != null ? settings.EffectiveTuning(lt.Valid ? lt.CarId : 0) : new FfbTuning();
+            float strength = (float)tu.Strength;
             if (strength < 0f) strength = 0f; if (strength > 1f) strength = 1f;
 
             if (FfbTest)
@@ -91,10 +95,12 @@ namespace GimxCockpit.Core
                     // master = overall strength; each effect also scaled by its own gain; engine pitch
                     // halved for a smoother, less buzzy rumble
                     ffb.Send(strength,
-                        e.EngineAmp * G(settings.FfbGainEngine), e.EngineHz * 0.5f,
-                        e.RevLimit * G(settings.FfbGainRev), e.Wheelspin * G(settings.FfbGainSpin),
-                        e.Lockup * G(settings.FfbGainLock), e.Kerb * G(settings.FfbGainKerb),
-                        e.Shift * G(settings.FfbGainShift));
+                        e.EngineAmp * G(tu.Engine), e.EngineHz * 0.5f,
+                        e.RevLimit * G(tu.Rev), e.Wheelspin * G(tu.Spin),
+                        e.Lockup * G(tu.Lock),
+                        // the impact jolt shares the kerb channel of gimx.exe (a short, hard knock): the stronger one plays
+                        Math.Max(e.Kerb * G(tu.Kerb), e.Impact * G(tu.Impact)),
+                        e.Shift * G(tu.Shift));
                     FfbPacketsSent++;
                 }
                 else

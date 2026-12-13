@@ -26,6 +26,11 @@ namespace GimxCockpit.Core
         public double FfbGainLock = 1.0;
         public double FfbGainKerb = 1.0;
         public double FfbGainShift = 1.0;
+        public double FfbGainImpact = 1.0;
+        // effect strengths of single racing cars (Gr.1-Gr.4), by GT7 car id; all other cars use the fields above
+        public bool PerCarFfb = true;
+        public readonly Dictionary<int, FfbTuning> CarTunings = new Dictionary<int, FfbTuning>();
+        readonly object tuningGate = new object();
         public InputRef FfbToggleButton;           // wheel button that toggles the telemetry effects, null = none
         public InputRef ReconnectButton;   // wheel button that restarts GIMX (held ~1 s), null = none
 
@@ -66,8 +71,16 @@ namespace GimxCockpit.Core
                     case "ffb_gain_lock": s.FfbGainLock = ParseGain(v); break;
                     case "ffb_gain_kerb": s.FfbGainKerb = ParseGain(v); break;
                     case "ffb_gain_shift": s.FfbGainShift = ParseGain(v); break;
+                    case "ffb_gain_impact": s.FfbGainImpact = ParseGain(v); break;
+                    case "per_car_ffb": s.PerCarFfb = v != "0"; break;
                     case "restart_delay":
                         int d; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out d)) s.RestartDelaySeconds = Math.Max(1, Math.Min(60, d));
+                        break;
+                    default:
+                        int car;
+                        if (k.StartsWith("car_", StringComparison.Ordinal)
+                            && int.TryParse(k.Substring(4), NumberStyles.Integer, CultureInfo.InvariantCulture, out car) && car > 0)
+                            s.CarTunings[car] = FfbTuning.Parse(v, s.StandardTuning());
                         break;
                 }
             }
@@ -96,6 +109,69 @@ namespace GimxCockpit.Core
             return new InputRef { DeviceName = parts[2], DeviceId = id, Index = index };
         }
 
+        // ---- effect strengths: your standard settings, or a racing car's own ----
+
+        /// <summary>The standard effect strengths (used for road cars and whenever per-car settings are off).</summary>
+        public FfbTuning StandardTuning()
+        {
+            return new FfbTuning { Strength = FfbStrength, Engine = FfbGainEngine, Rev = FfbGainRev, Spin = FfbGainSpin,
+                                   Lock = FfbGainLock, Kerb = FfbGainKerb, Shift = FfbGainShift, Impact = FfbGainImpact };
+        }
+
+        void SetStandard(string key, double v)
+        {
+            var t = StandardTuning(); t.Set(key, v);
+            FfbStrength = t.Strength; FfbGainEngine = t.Engine; FfbGainRev = t.Rev; FfbGainSpin = t.Spin;
+            FfbGainLock = t.Lock; FfbGainKerb = t.Kerb; FfbGainShift = t.Shift; FfbGainImpact = t.Impact;
+        }
+
+        /// <summary>The car whose own settings apply: the given car if it is a Gr.1-Gr.4 car and per-car settings are on, else 0.</summary>
+        public int TuningCar(int carId)
+        {
+            return PerCarFfb && CarDb.IsRaceCar(carId) ? carId : 0;
+        }
+
+        /// <summary>True if this car has saved settings of its own that apply now.</summary>
+        public bool HasOwnTuning(int carId)
+        {
+            int k = TuningCar(carId);
+            lock (tuningGate) return k != 0 && CarTunings.ContainsKey(k);
+        }
+
+        /// <summary>The strengths that apply while driving this car (a copy).</summary>
+        public FfbTuning EffectiveTuning(int carId)
+        {
+            int k = TuningCar(carId);
+            FfbTuning t;
+            lock (tuningGate) if (k != 0 && CarTunings.TryGetValue(k, out t)) return t.Clone();
+            return StandardTuning();
+        }
+
+        /// <summary>Changes one strength for this car: a racing car gets (or keeps) its own settings, any other car changes the standard ones.</summary>
+        public void SetTuning(int carId, string key, double v)
+        {
+            int k = TuningCar(carId);
+            if (k == 0) { SetStandard(key, v); return; }
+            lock (tuningGate)
+            {
+                FfbTuning t;
+                if (!CarTunings.TryGetValue(k, out t)) { t = StandardTuning(); CarTunings[k] = t; }
+                t.Set(key, v);
+            }
+        }
+
+        /// <summary>Forgets a car's own settings; it uses the standard ones again.</summary>
+        public void ForgetCar(int carId)
+        {
+            lock (tuningGate) CarTunings.Remove(carId);
+        }
+
+        /// <summary>Car ids with their own settings, sorted by name.</summary>
+        public List<int> SavedCars()
+        {
+            lock (tuningGate) return CarTunings.Keys.OrderBy(id => CarDb.Name(id), StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
         public void Save()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
@@ -119,7 +195,12 @@ namespace GimxCockpit.Core
                 "ffb_gain_lock=" + FfbGainLock.ToString("0.00", CultureInfo.InvariantCulture),
                 "ffb_gain_kerb=" + FfbGainKerb.ToString("0.00", CultureInfo.InvariantCulture),
                 "ffb_gain_shift=" + FfbGainShift.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_gain_impact=" + FfbGainImpact.ToString("0.00", CultureInfo.InvariantCulture),
+                "per_car_ffb=" + (PerCarFfb ? "1" : "0"),
             };
+            lock (tuningGate)
+                foreach (var kv in CarTunings.OrderBy(kv => kv.Key))
+                    lines.Add("car_" + kv.Key.ToString(CultureInfo.InvariantCulture) + "=" + kv.Value.Format());
             File.WriteAllLines(FilePath, lines);
         }
     }

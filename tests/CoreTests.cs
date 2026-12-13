@@ -167,6 +167,31 @@ static class CoreTests
         T.Check(st2.Port == "COM3" && st2.Profile == "Simucube.xml" && !st2.AutoRestart && st2.RestartDelaySeconds == 5, "settings round trip");
         T.Check(GimxPaths.BuildArguments("COM3", "Simucube 3.xml", true) == "--status --nograb --force-updates --config \"Simucube 3.xml\" --port COM3 --debug.haptic", "gimx arguments");
 
+        // ---- effect strengths per car (Gr.1-Gr.4) ----
+        T.Check(CarDb.RaceGroup(3405) == "Gr.3" && CarDb.Name(3405) == "Audi R8 LMS Evo '19", "car list: Gr.3 car");
+        T.Check(CarDb.RaceGroup(3337) == null && CarDb.Name(3337) == "Alpine A110 '17", "car list: road car");
+        T.Check(CarDb.RaceGroup(999999) == null && CarDb.Name(999999) == "Car #999999", "car list: unknown car");
+        var ct = AppSettings.Load("/tmp/cockpit_cars.txt");
+        if (File.Exists(ct.FilePath)) File.Delete(ct.FilePath);
+        ct = AppSettings.Load("/tmp/cockpit_cars.txt");
+        ct.FfbStrength = 0.35; ct.FfbGainKerb = 1.0;
+        ct.SetTuning(3405, "kerb", 0.7);                 // Gr.3: own settings, standard unchanged
+        ct.SetTuning(3405, "strength", 0.30);
+        T.Check(ct.HasOwnTuning(3405) && Math.Abs(ct.EffectiveTuning(3405).Kerb - 0.7) < 1e-9 && ct.FfbGainKerb == 1.0
+                && Math.Abs(ct.EffectiveTuning(3405).Strength - 0.30) < 1e-9 && ct.FfbStrength == 0.35, "per car: Gr.3 car gets its own");
+        ct.SetTuning(3337, "spin", 1.4);                 // road car: changes the standard
+        T.Check(!ct.HasOwnTuning(3337) && Math.Abs(ct.FfbGainSpin - 1.4) < 1e-9 && Math.Abs(ct.EffectiveTuning(3405).Spin - 1.0) < 1e-9,
+                "per car: road car changes the standard");
+        ct.Save();
+        var ct2 = AppSettings.Load("/tmp/cockpit_cars.txt");
+        T.Check(ct2.HasOwnTuning(3405) && Math.Abs(ct2.EffectiveTuning(3405).Kerb - 0.7) < 0.005 && Math.Abs(ct2.EffectiveTuning(3337).Spin - 1.4) < 0.005,
+                "per car: saved and reloaded");
+        ct2.PerCarFfb = false;
+        T.Check(Math.Abs(ct2.EffectiveTuning(3405).Kerb - 1.0) < 1e-9, "per car: off = standard for every car");
+        ct2.PerCarFfb = true;
+        ct2.ForgetCar(3405);
+        T.Check(!ct2.HasOwnTuning(3405) && Math.Abs(ct2.EffectiveTuning(3405).Kerb - 1.0) < 1e-9, "per car: reset to standard");
+
         Console.WriteLine(T.Fails == 0 ? "ALL CORE TESTS PASSED (" + T.Passes + ")" : T.Fails + " CORE TESTS FAILED");
         return T.Fails == 0 ? 0 : 1;
     }

@@ -3,8 +3,8 @@
 **A Windows app for [GIMX](https://github.com/matlo/GIMX): start/stop, profile editor and live view in one window,
 with an improved `gimx.exe`.** Built for driving a PC wheel (for example a Simucube direct drive base)
 on a PS5 through a Brook wheel adapter, but it works with any GIMX wheel setup.
-New in 1.6: **Gran Turismo 7 telemetry** with extra effects on your wheel (engine, rev limiter,
-wheelspin, lock-up, kerbs and bumps, gear shifts).
+With **Gran Turismo 7 telemetry**: extra effects on your wheel (engine, rev limiter, wheelspin,
+lock-up, kerbs and bumps, gear shifts, impacts). New in 1.7: impacts, and own effect settings for every Gr.1–Gr.4 car.
 
 ![Drive tab](docs/screenshots/drive.png)
 
@@ -45,8 +45,9 @@ A full walk-through of every tab and feature: **[What GIMX Cockpit can do](docs/
   Gran Turismo 7 sends: rpm, gear, speed, pedals, wheel slip, tyre temperatures, steering angle
 - Three wheels side by side: your real wheel, what GIMX sends to the console, and the steering wheel in the car
 - **Telemetry effects on your wheel**, on top of the game's force feedback: engine vibration (a smooth
-  sine that follows the rpm), rev limiter, wheelspin, lock-up, kerbs and bumps, gear shifts
+  sine that follows the rpm), rev limiter, wheelspin, lock-up, kerbs and bumps, gear shifts, impacts
 - One overall strength slider plus a 0–200 % slider for each effect; a test vibration
+- **Own settings per car:** every Gr.1–Gr.4 car remembers its effect strengths and loads them when you drive it again
 - Switch the effects on and off in the app or with the **FFB button on your wheel**, also while driving.
   They pause by themselves in menus
 - Safe by design: the added force is capped, fades in and out, and stops by itself if GIMX Cockpit stops sending

@@ -8,6 +8,7 @@ if not exist "%CSC%" (echo csc.exe not found - is the .NET Framework 4.x install
 if not exist build mkdir build
 "%CSC%" /nologo /target:winexe /platform:x64 /optimize+ ^
   /win32icon:icon\GimxCockpit.ico ^
+  /resource:assets\gt7-cars.tsv,GimxCockpit.gt7-cars.tsv ^
   /resource:assets\wheel_ps.png,GimxCockpit.wheel_ps.png ^
   /resource:assets\wheel_plain.png,GimxCockpit.wheel_plain.png ^
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Core.dll ^

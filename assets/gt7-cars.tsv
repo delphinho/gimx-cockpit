@@ -1,0 +1,599 @@
+# GT7 car list for GIMX Cockpit: id<TAB>group<TAB>name. group: 1-4 = Gr.1-Gr.4, B = Gr.B, N = road car, X = other, - = unknown
+# From the gt7info database by ddm999 (https://github.com/ddm999/gt7info, _data/db), MIT No Attribution.
+24	N	Nissan 180SX Type X '96
+31	N	Chevrolet Camaro Z28 '69
+41	N	Chevrolet Corvette Stingray (C3) '69
+48	N	Nissan Fairlady 240ZG (HS30) '71
+63	N	Toyota Corolla Levin 1600GT APEX (AE86) '83
+82	N	Toyota Supra RZ '97
+104	N	Nissan Sileighty '98
+105	B	Peugeot 205 Turbo 16 Evolution 2 '86
+135	N	Honda S800 '66
+137	N	Honda Beat '91
+145	N	Daihatsu Copen '02
+173	N	Renault R5 Turbo '80
+187	N	TVR Tuscan Speed 6 '00
+201	N	Mazda Eunos Roadster (NA) '89
+203	N	Honda Integra Type R (DC2) '98
+204	N	Honda Civic Type R (EK) '98
+205	N	Mazda RX-7 Spirit R Type A (FD) '02
+207	N	Toyota MR2 GT-S '97
+210	N	Nissan R34 GT-R V-spec II Nur '02
+211	N	Mitsubishi Lancer Evolution V GSR '98
+216	2	BMW McLaren F1 GTR Race Car '97
+293	N	Honda NSX Type R '92
+296	1	Mazda 787B '91
+301	N	Mitsubishi Lancer Evolution IV GSR '96
+315	N	Shelby Cobra 427 '66
+334	N	Renault Clio V6 24V '00
+345	N	Toyota Sprinter Trueno 1600GT APEX (S.Shigeno Version)
+365	4	Alfa Romeo 155 2.5 V6 TI '93
+374	N	Mazda RX-7 GT-X (FC) '90
+379	N	Subaru Impreza Coupe WRX Type R STi Ver.VI '99
+387	N	Mercedes-Benz 300 SL Coupe '54
+396	N	Honda NSX Type R '02
+451	N	Subaru Impreza 22B-STi '98
+485	3	Nissan GT-R GT500 '99
+489	N	Nissan R33 GT-R V-spec '97
+514	N	Honda S2000 '99
+533	N	Lancia Stratos '73
+604	N	Toyota 2000GT '67
+665	N	Plymouth Superbird '70
+688	N	Honda Integra Type R (DC2) '95
+709	N	Nissan Fairlady Z 300ZX TT 2seater '89
+773	N	Nissan R32 GT-R V-spec II '94
+810	N	Toyota Sprinter Trueno 1600GT APEX (AE86) '83
+818	N	Chevrolet Corvette (C2) '63
+821	N	Honda Civic Type R (EK) '97
+829	N	Lancia Delta HF Integrale Evoluzione '91
+837	N	Nissan Skyline Hard Top 2000GT-R (KPGC10) '70
+843	N	Toyota Supra 3.0GT Turbo A '88
+919	N	Nissan Silvia Q's (S13) '88
+942	N	Chevrolet Corvette ZR-1 (C4) '89
+954	1	Nissan R92CP '92
+959	N	Audi TT Coupe 3.2 quattro '03
+998	1	Mercedes-Benz Sauber Mercedes C9 '89
+1027	N	DMC DeLorean S2 '04
+1040	3	Ford GT LM Race Car Spec II
+1044	N	Toyota Sports 800 '65
+1067	1	Jaguar XJR-9 '88
+1069	X	Chaparral 2J '70
+1365	N	Audi R8 4.2 '07
+1370	N	MINI Cooper S '05
+1373	N	Dodge Viper GTS '02
+1378	N	Ferrari F430 '06
+1384	N	Nissan Fairlady Z Version S (Z33) '07
+1385	N	Suzuki Swift Sport '07
+1399	N	BMW M3 '07
+1402	N	Dodge Viper SRT10 Coupe '06
+1409	N	Ferrari F40 '92
+1410	N	Ferrari 512 BB '76
+1425	3	Ford GT LM Spec II Test Car
+1426	N	Ford GT '06
+1431	N	RE Amemiya FD3S RX-7
+1433	N	Amuse S2000 GT1 Turbo
+1448	N	Nissan SILVIA spec-R Aero (S15) '02
+1458	N	Nissan Fairlady Z (Z34) '08
+1461	N	Nissan Silvia K's Dia Selection (S13) '90
+1466	2	Nissan GT-R GT500 '08
+1470	3	Toyota Supra GT500 '97
+1474	N	Ferrari Enzo Ferrari '02
+1480	N	Chevrolet Corvette ZR1 (C6) '09
+1481	N	Lamborghini Countach 25th Anniversary '88
+1484	N	Lamborghini Countach LP400 '74
+1504	N	Ferrari 458 Italia '09
+1507	N	AMG SLS AMG '10
+1508	N	Mitsubishi Lancer Evolution VI GSR T.M. SCP '99
+1510	2	Honda NSX GT500 '08
+1516	2	Lexus SC430 GT500 '08
+1523	N	Fiat 500 F '68
+1527	N	Fiat 500 1.2 8V Lounge SS '08
+1528	N	Mercedes-Benz SLR McLaren '09
+1536	X	Pagani Zonda R '09
+1537	N	Toyota Prius G '09
+1539	N	Maserati GranTurismo S '08
+1540	N	McLaren F1 '94
+1542	N	Chevrolet Corvette Convertible (C3) '69
+1543	N	Dodge Challenger R/T '70
+1545	N	Lamborghini Murcielago LP 640 '09
+1549	N	Amuse NISMO 380RS Super Leggera
+1551	X	Ferrari 330 P4 '67
+1553	X	Jaguar XJ13 '66
+1563	4	Renault Megane Trophy '11
+1565	X	Ford Mark IV Race Car '67
+1578	N	Alfa Romeo 8C Competizione '08
+1581	N	Citroen GT by Citroen Road Car
+1582	N	Lamborghini Miura P400 Bertone Prototype '67
+1645	X	Alfa Romeo GIULIA TZ2 carrozzata da ZAGATO '65
+1646	1	Peugeot 908 HDi FAP '10
+1671	N	Volkswagen Sambabus Typ 2 '62
+1689	N	Honda Civic Type R (EK) Touring Car
+1722	N	McLaren MP4-12C '10
+1729	N	Ford Mustang Mach 1 '71
+1746	N	Mazda Roadster Touring Car
+1770	N	Lamborghini Aventador LP 700-4 '11
+1773	N	Volkswagen Scirocco R '10
+1778	N	Volkswagen 1200 '66
+1796	N	Alpine A110 '72
+1797	3	AMG SLS AMG GT3 '11
+1893	N	BMW Z8 '01
+1895	N	Ferrari Dino 246 GT '71
+1896	X	Tesla Model S Signature Performance '12
+1898	N	Aston Martin One-77 '11
+1900	N	Plymouth XNR Ghia Roadster '60
+1902	3	BMW Z4 GT3 '11
+1904	3	BMW M3 GT '11
+1905	3	Nissan GT-R NISMO GT3 '13
+1907	N	KTM X-BOW R '12
+1916	N	Chevrolet Corvette C7 '14
+1925	N	Shelby G.T.350 '65
+1926	X	Shelby Cobra Daytona Coupe '64
+1927	B	Audi Sport quattro S1 Pikes Peak '87
+1931	N	Ferrari 250 GT Berlinetta passo corto '61
+1932	N	Abarth 1500 Biposto Bertone B.A.T 1 '52
+1933	N	Alfa Romeo MiTo '09
+1935	N	Ford GT40 Mark I '66
+1956	N	Dodge Viper GTS '13
+1965	1	Audi R18 TDI '11
+1973	N	Abarth 500 '09
+1975	N	Mazda RX500 '70
+1984	3	McLaren F1 GTR - BMW '95
+1985	N	Pontiac Firebird Trans Am '78
+1986	X	Renault R8 Gordini '66
+1987	N	Renault Megane R.S. Trophy '11
+1990	N	Lamborghini Diablo GT '00
+2010	X	Ferrari 250 GTO '62
+2011	N	Ferrari 500 Mondial Pinin Farina Coupe '54
+2017	N	Ferrari GTO '84
+2018	N	Ferrari 365 GTB4 '71
+2026	N	Toyota Aqua S '11
+2049	N	Bugatti Veyron 16.4 '13
+2050	N	Pagani Huayra '13
+2051	N	Hyundai Genesis Coupe 3.8 '13
+2055	X	AMG Mercedes-Benz AMG VGT
+2059	X	Chevrolet Corvette Stingray Racer Concept '59
+2060	X	Gran Turismo Racing Kart 125 Shifter
+2074	N	BMW M4 '14
+2076	X	AMG Mercedes-Benz AMG VGT Racing Series
+2077	X	Gran Turismo Red Bull X2014 Standard
+2078	X	Gran Turismo Red Bull X2014 Junior
+2080	X	Toyota FT-1
+2087	X	BMW VGT
+2095	X	Mitsubishi Concept XR-PHEV EVOLUTION VGT
+2098	X	Volkswagen GTI Roadster VGT
+2099	X	Subaru VIZIV GT VGT
+2101	1	Toyota TS030 Hybrid '12
+2103	X	Aston Martin DP-100 VGT
+2106	X	Toyota FT-1 VGT
+2107	X	Chaparral 2X VGT
+2108	X	Dodge SRT Tomahawk X VGT
+2109	X	MINI Clubman VGT
+2110	X	Dodge SRT Tomahawk GTS-R VGT
+2111	X	Dodge SRT Tomahawk S VGT
+2112	X	Alpine VGT
+2113	X	PEUGEOT VGT
+2116	X	Alpine VGT Race
+2117	X	INFINITI CONCEPT VGT
+2118	X	Mazda LM55 VGT
+2121	X	Honda Sports VGT
+2122	X	Zagato IsoRivolta Zagato VGT
+2123	X	Lexus LF-LC GT VGT
+2124	X	Volkswagen GTI Supersport VGT
+2127	1	Nissan GT-R LM NISMO '15
+2131	3	Aston Martin V12 Vantage GT3 '12
+2134	X	Bugatti VGT
+2135	X	HYUNDAI N 2025 VGT
+2136	N	Alfa Romeo 4C '14
+2138	N	Ford Mustang GT '15
+2139	N	Lexus RC F '14
+2141	N	Volkswagen Golf VII GTI '14
+2142	X	NISSAN CONCEPT 2020 VGT
+2143	3	Audi R8 LMS '15
+2144	N	Toyota S-FR '15
+2145	N	Ford Focus ST '15
+2146	N	Jaguar F-type R '14
+2147	N	Lamborghini Veneno '14
+2148	N	Mazda Roadster S (ND) '15
+2149	N	AMG Mercedes-AMG GT S '15
+2150	N	Mitsubishi Lancer Evolution Final '15
+2152	N	Dodge Charger SRT Hellcat '15
+2153	N	Subaru WRX STI Type S '14
+2154	N	Toyota 86 GT '15
+2155	N	Volkswagen Polo GTI '14
+2156	X	Honda 2&4 powered by RC213V
+2157	4	Aston Martin V8 Vantage Gr.4
+2158	3	Ferrari 458 Italia GT3 '13
+2159	3	Ford Mustang Gr.3
+2160	3	Hyundai Genesis Gr.3
+2161	4	Nissan GT-R Gr.4
+2162	N	Ferrari LaFerrari '13
+2163	4	Hyundai Genesis Gr.4
+2164	4	Ford Mustang Gr.4
+2166	4	Alfa Romeo 4C Gr.4
+2167	N	Nissan GT-R '17
+2169	N	Audi TTS Coupe '14
+2170	N	AMG A 45 AMG '13
+2171	N	Lamborghini Huracan LP 610-4 '15
+2172	N	DS AUTOMOBILES DS 3 Racing '11
+2173	N	Mazda Atenza Sedan XD L Package '15
+2174	N	McLaren 650S '14
+2175	N	Aston Martin V8 Vantage S '15
+2176	N	Peugeot RCZ GT Line '15
+2177	3	Lamborghini Huracan GT3 '15
+2178	N	Toyota S-FR Racing Concept '16
+2179	1	Bugatti VGT (Gr.1)
+2180	1	HYUNDAI N 2025 VGT (Gr.1)
+2181	1	Mazda LM55 VGT (Gr.1)
+2182	3	McLaren 650S GT3 '15
+2183	3	Chevrolet Corvette C7 Gr.3
+2184	3	Jaguar F-type Gr.3
+2185	3	Mitsubishi Lancer Evolution Final Gr.3
+2186	3	Subaru WRX Gr.3
+2187	3	Toyota FT-1 VGT (Gr.3)
+2188	3	Renault R.S.01 GT3 '16
+2190	3	Citroen GT by Citroen Race Car (Gr.3)
+2192	3	Volkswagen GTI VGT (Gr.3)
+3183	3	PEUGEOT VGT (Gr.3)
+3185	3	Alfa Romeo 4C Gr.3
+3187	1	Alpine VGT '17
+3188	1	Dodge SRT Tomahawk VGT (Gr.1)
+3192	4	AMG SLS AMG Gr.4
+3209	X	BMW M4 Safety Car
+3210	X	AMG Mercedes-AMG GT Safety Car
+3214	N	Honda Civic Type R (FK2) '15
+3215	N	Peugeot 208 GTi by Peugeot Sport '14
+3216	X	Renault R.S.01 '16
+3217	N	Chevrolet Camaro SS '16
+3218	3	BMW M6 GT3 Endurance Model '16
+3219	N	Honda NSX '17
+3220	N	Renault Clio R.S. 220 Trophy '15
+3221	3	BMW M6 GT3 Sprint Model '16
+3222	N	Toyota 86 GRMN '16
+3223	3	Dodge Viper SRT GT3-R '15
+3224	3	AMG Mercedes-AMG GT3 '16
+3225	X	Nissan GT-R Safety Car
+3227	N	Lexus LC500 '17
+3228	3	Lexus RC F GT3 prototype '16
+3229	B	Ford Mustang Gr.B Rally Car
+3230	B	Mitsubishi Lancer Evolution Final Gr.B Rally Car
+3231	4	Volkswagen Scirocco Gr.4
+3232	B	Subaru WRX Gr.B Rally Car
+3234	B	Hyundai Genesis Gr.B Rally Car
+3235	3	Honda NSX Gr.3
+3237	3	Mazda Atenza Gr.3
+3238	3	Peugeot RCZ Gr.3
+3239	B	Honda NSX Gr.B Rally Car
+3241	B	Nissan GT-R Gr.B Rally Car
+3242	B	Peugeot RCZ Gr.B Rally Car
+3245	4	BMW M4 Gr.4
+3246	4	Bugatti Veyron Gr.4
+3247	4	Chevrolet Corvette C7 Gr.4
+3248	4	Citroen GT by Citroen Gr.4
+3249	4	Dodge Viper Gr.4
+3251	4	Honda NSX Gr.4
+3252	4	Jaguar F-type Gr.4
+3253	4	Lamborghini Huracan Gr.4
+3254	4	Lexus RC F Gr.4
+3256	4	Mazda Atenza Gr.4
+3257	4	McLaren 650S Gr.4
+3258	4	Mitsubishi Lancer Evolution Final Gr.4
+3259	4	Peugeot RCZ Gr.4
+3260	4	Renault Megane Gr.4
+3261	4	Subaru WRX Gr.4
+3262	4	Toyota 86 Gr.4
+3263	4	Ferrari 458 Italia Gr.4
+3264	B	Ford Focus Gr.B Rally Car
+3265	B	Toyota 86 Gr.B Rally Car
+3266	X	BMW i3 '15
+3267	N	Ferrari F12berlinetta '12
+3268	N	Porsche 911 GT3 RS (991) '16
+3295	N	Toyota 86 GT 'Limited' '16
+3296	N	Chevrolet Corvette C7 Gr.3 Road Car
+3297	X	Subaru WRX STI Isle of Man '16
+3298	4	Audi TT Cup '16
+3299	N	Alfa Romeo 4C Gr.3 Road Car
+3300	N	Ford Mustang Gr.3 Road Car
+3301	N	Mitsubishi Lancer Evolution Final Gr.B Road Car
+3303	N	Peugeot RCZ Gr.3 Road Car
+3304	N	Subaru WRX Gr.B Road Car
+3305	3	Volkswagen Beetle Gr.3
+3306	N	Mazda Atenza Gr.3 Road Car
+3309	N	Aston Martin Vulcan '16
+3310	4	Porsche Cayman GT4 Clubsport '16
+3311	3	Porsche 911 RSR (991) '17
+3312	1	Toyota TS050 - Hybrid '16
+3313	1	Porsche 919 Hybrid '16
+3314	1	Audi VGT
+3315	X	McLaren VGT
+3316	X	Daihatsu COPEN RJ VGT
+3332	X	Peugeot L500R HYbrid VGT 2017
+3333	1	Peugeot L750R HYbrid VGT 2017
+3334	1	Audi R18 '16
+3335	1	McLaren VGT (Gr.1)
+3336	N	Ford F-150 SVT Raptor '11
+3337	N	Alpine A110 '17
+3338	N	Chris Holstrom Concepts CHC 1967 Chevy Nova
+3339	X	Subaru BRZ Drift Car '17
+3340	3	Lexus RC F GT3 '17
+3341	N	De Tomaso Pantera '71
+3342	X	Gran Turismo F1500T-A
+3343	N	Aston Martin DB11 '16
+3344	N	BMW M3 Sport Evolution '89
+3345	N	Nissan GT-R NISMO '17
+3346	N	Eckert's Rod & Custom Mach Forty
+3348	2	Honda NSX CONCEPT-GT '16
+3349	2	Lexus RC F GT500 '16
+3350	2	Nissan GT-R NISMO GT500 '16
+3351	X	Audi e-tron VGT
+3352	3	Toyota GR Supra Racing Concept '18
+3353	N	Renault Clio R.S. 220 Trophy '16
+3354	N	Subaru BRZ S '15
+3356	N	Mini-Cooper 'S' '65
+3357	N	Honda S660 '15
+3358	N	Porsche 911 GT3 (996) '01
+3359	N	Porsche 911 GT3 (997) '09
+3360	N	McLaren P1 GTR '16
+3361	N	Jaguar E-type Coupe '61
+3362	N	Ferrari F50 '95
+3363	X	Aston Martin DB3S '53
+3364	N	Greddy Fugu Z
+3365	N	Porsche 356 A/1500 GS GT Carrera Speedster '56
+3367	N	Toyota GR Supra RZ '19
+3368	N	Toyota Tundra TRD Pro '19
+3369	N	Radical SR3 SL '13
+3370	N	Honda Fit Hybrid '14
+3371	X	Super Formula (Dallara) SF19 Super Formula / Toyota '19
+3372	X	Super Formula (Dallara) SF19 Super Formula / Honda '19
+3373	1	Porsche 962 C '88
+3374	X	Gran Turismo Red Bull X2019 Competition
+3375	N	Porsche 356 A/1500 GS Carrera '56
+3376	X	Jaguar D-type '54
+3377	N	Dodge Super Bee '70
+3383	N	Mazda Demio XD Touring '15
+3384	N	Mitsubishi GTO Twin Turbo '91
+3385	N	Porsche 911 Turbo (930) '81
+3387	N	Chevrolet Camaro ZL1 1LE Package '18
+3388	X	AMG 300 SEL 6.8 AMG '71
+3389	N	BMW M3 '03
+3390	X	Porsche Taycan Turbo S '19
+3391	N	Ford Shelby GT350R '16
+3392	N	Lamborghini Aventador LP 750-4 SV '15
+3393	N	Porsche Carrera GT '04
+3394	3	Aston Martin DBR9 GT1 '10
+3396	X	Jaguar VGT Coupe
+3397	2	Mercedes-Benz CLK-LM '98
+3398	N	RUF CTR3 '07
+3399	4	Toyota GR Supra Race Car '19
+3400	N	Porsche 911 GT1 Strassenversion '97
+3401	N	Toyota Crown Athlete G '13
+3402	N	Ford GT '17
+3403	N	Volkswagen Golf I GTI '83
+3404	N	Porsche 911 Carrera RS CS (993) '95
+3405	3	Audi R8 LMS Evo '19
+3406	X	Dodge Charger SRT Hellcat Safety Car
+3407	X	Renault Megane R.S. Trophy Safety Car
+3408	X	Toyota Crown Athlete G Safety Car
+3409	N	BAC Mono '16
+3410	X	Porsche 917K '70
+3413	N	Subaru BRZ STI Sport '18
+3414	X	Lamborghini Lambo V12 VGT
+3415	N	Alfa Romeo 8C 2900B Touring Berlinetta '38
+3416	N	AMG Mercedes-AMG GT R '17
+3417	X	Jaguar VGT SV
+3418	N	Toyota GR Supra RZ '20
+3419	3	Mazda RX-VISION GT3 CONCEPT
+3420	N	Ford Focus RS '18
+3422	N	BMW 3.0 CSL '73
+3423	N	Wicked Fabrication GT 51
+3427	N	Mazda RX-8 Spirit R '12
+3428	N	Mercedes-Benz S Barker Tourer '29
+3429	N	Nissan Fairlady Z 432 '69
+3430	N	Jeep Willys MB '45
+3431	N	Porsche 911 Carrera RS (964) '92
+3433	N	Ferrari FXX K '14
+3434	N	Ferrari Testarossa '91
+3436	3	Ford GT Race Car '18
+3437	N	De Tomaso Mangusta '69
+3438	N	Abarth 595 SS '70
+3439	N	Porsche 911 Carrera RS (993) '95
+3441	X	Mercedes-Benz 300 SL (W194) '52
+3442	N	Autobianchi A112 Abarth '85
+3443	N	Ferrari 308 GTB '75
+3445	N	Aston Martin DB5 '64
+3446	X	Porsche Spyder type 550/1500RS '55
+3449	N	Chevrolet Corvette C7 ZR1 '19
+3451	N	Toyota GR Yaris RZ 'High performance' '20
+3452	X	Porsche 917 LIVING LEGEND
+3453	N	BMW M3 '89
+3454	N	BMW 3.0 CSL '71
+3456	N	Suzuki Swift Sport '17
+3457	X	Alpine A220 Race Car '68
+3458	N	AMG Mercedes-AMG C 63 S '15
+3467	N	Honda Civic Type R Limited Edition (FK8) '20
+3469	N	Ferrari F8 Tributo '19
+3471	N	Toyota Celica GT-Four (ST205) '94
+3477	4	Nissan Silvia spec-R Aero (S15) Touring Car
+3478	X	Porsche VGT
+3479	X	Jaguar VGT Roadster
+3480	4	Suzuki Swift Sport Gr.4
+3481	N	Toyota GR86 RZ '21
+3485	N	AMG Mercedes-AMG GT Black Series '20
+3487	N	Ford Mustang Boss 429 '69
+3495	N	Mazda RX-VISION '15
+3500	N	Genesis G70 3.3T AWD Prestige Package '22
+3501	4	Genesis G70 GR4
+3502	3	Genesis X GR3
+3503	3	Mazda RX-VISION GT3 CONCEPT Stealth Model
+3504	N	Nissan Z Performance '23
+779	N	Suzuki Cappuccino (EA11R) '91
+3474	3	Subaru BRZ GT300 '21
+3506	N	Subaru BRZ S '21
+3426	N	Roadster Shop Rampage
+3476	X	Suzuki Vision Gran Turismo
+3499	1	Toyota GR010 HYBRID '21
+3508	3	SUZUKI Vision Gran Turismo (Gr.3 Version)
+3444	N	Ford 1932 Ford Roadster Hot Rod
+808	X	Suzuki V6 Escudo Pikes Peak Special spec.98
+3459	N	Porsche 918 Spyder '13
+3489	X	Maserati A6GCS/53 Spyder '54
+3493	3	Nissan Skyline Super Silhouette Group 5 '84
+3488	N	Porsche Cayman GT4 '16
+3505	N	De Tomaso Mangusta (Christian Dior)
+3475	X	McLaren MP4/4 '88
+3462	N	Pontiac GTO 'The Judge' '69
+3507	X	Porsche VGT Spyder
+3511	X	Volkswagen ID.R '19
+3513	N	Nissan Silvia K's Type S (S14) '94
+836	N	Nissan Skyline 2000GT-R (KPGC110) '73
+3421	N	Maserati Merak SS '80
+3450	3	Nissan GT-R NISMO GT3 '18
+3512	N	Mazda Roadster NR-A (ND) '22
+3466	N	Ford Sierra RS 500 Cosworth '87
+3483	N	BMW M2 Competition '18
+78	N	Nissan Silvia K's Aero (S14) '96
+3517	X	Gran Turismo Red Bull X2019 25th Anniversary
+3411	N	Alfa Romeo Giulia GTAm '20
+3473	N	Bugatti Chiron '16
+3510	X	Ferrari Vision Gran Turismo
+3518	N	Chevrolet Corvette C8 Stingray '20
+781	B	Toyota Celica GT-FOUR Rally Car (ST205) '95
+2119	X	Italdesign VGT Street Mode
+2120	X	Italdesign VGT Off-road Mode
+3509	N	Porsche 911 Carrera RS (901) '73
+3514	N	Citroen DS 21 Pallas '70
+3525	X	Honda RA272 '65
+3490	N	Porsche Carrera GTS (904) '64
+3519	N	Porsche 959 '87
+3494	N	Toyota Alphard Executive Lounge '18
+3521	N	Mazda3 '19
+3523	2	Audi RS 5 Turbo DTM '19
+543	N	Jaguar XJ220 '92
+3528	X	Super Formula (Dallara) SF23 Super Formula / Honda '23
+3529	X	Super Formula (Dallara) SF23 Super Formula / Toyota '23
+3531	3	AMG GT3 '20
+3515	1	Toyota GR010 HYBRID (Olympic Esports Series) '21
+3522	N	Greening Auto Company Maverick
+3524	N	Nissan GT-R NISMO (R32) '90
+3530	N	Alfa Romeo Giulia Sprint GT Veloce '67
+931	N	Mitsubishi Lancer Evolution III GSR '95
+3432	N	Subaru Impreza Sedan WRX STi '04
+3532	N	Aston Martin Valkyrie '21
+3464	N	Chevrolet Corvette (C1) '58
+3533	N	Maserati MC20 '20
+3534	X	Toyota Ambulance Himedic '21
+3535	N	Toyota GR Corolla MORIZO Edition '22
+3526	X	Garage RCR Civic
+3536	N	Honda Civic Type R (FL5) '22
+3537	-	MAZDA3 Gr.4
+1562	N	Lexus LFA '10
+3486	N	Dodge Challenger SRT Demon '18
+3520	N	NISMO 400R '95
+575	N	Mercedes-Benz 190 E 2.5-16 Evolution II '91
+3538	N	Dodge Charger R/T 426 Hemi '68
+3539	N	Porsche 911 GT3 RS (992) '22
+3540	X	Tesla Model 3 Performance '23
+3541	X	BVLGARI Aluminium VGT
+3543	X	Genesis X Gran Berlinetta VGT Concept
+3545	N	Suzuki Jimny XC '18
+1541	N	Audi TTS Coupe '09
+3424	N	Mitsubishi Lancer Evolution IX MR GSR '06
+3547	N	Renault R4 GTL '85
+116	-	Toyota GT-One (TS020) '99
+3412	N	Audi R8 Coupé V10 plus '16
+3548	N	Lamborghini Urus '18
+36	N	Chevrolet Chevelle SS 454 Sport Coupé '70
+3542	X	SKODA Vision Gran Turismo
+3546	X	AFEELA Prototype 2024
+37	N	Honda Civic SiR-II (EG) '93
+140	3	Honda NSX GT500 '00
+102	N	Nissan Skyline GTS-R (R31) '87
+3482	N	Volvo V40 T5 R-Design '13
+3549	N	Volvo 240 SE Estate '93
+3551	-	BMW M3 '97
+1544	-	Ferrari 430 Scuderia '07
+3544	-	Genesis X Gran Racer Vision Gran Turismo Concept
+1506	-	Lamborghini Gallardo LP 560-4 '08
+3468	-	RUF RGT 4.2 '16
+3550	-	Subaru Impreza Rally Car '98
+799	-	Mitsubishi Lancer Evolution VIII MR GSR '04
+3553	-	Nissan GT-R Premium edition T-spec '24
+3554	-	Toyota Hiace Van DX '16
+3555	-	Ford Escort RS Cosworth '92
+3557	-	Mercedes-Benz W 196 R '55
+3558	-	Porsche 911 Turbo S (992) '20
+3559	-	Suzuki Jimny Sierra JC '18
+3560	-	Porsche Mission X '23
+3561	-	Hyundai IONIQ 5 N '24
+3562	-	Gran Turismo F3500-A
+3563	-	Honda Civic Si Extra (EF) '87
+3565	-	Toyota C-HR S '18
+655	-	BMW Z4 3.0i '03
+3564	-	Peugeot 205 GTI '88
+3556	-	Mercedes-Benz Unimog Type 411 '62
+3447	-	Aston Martin Vantage '18
+3566	-	Mazda CX-30 X Smart Edition '21
+3567	-	Renault Kangoo 1.4 '01
+3470	-	Ferrari 812 Superfast '17
+3570	-	Chevrolet Corvette Z06 (C5) '01
+3571	-	Suzuki Carry KC '12
+3572	-	Honda CR-V e:HEV EX Black Edition '21
+761	-	Lancia Delta HF Integrale Rally Car '92
+3573	-	Citroen BX 19 TRS '87
+3574	-	Peugeot SUV 2008 Allure '21
+3568	-	Nissan Qashqai Tekna 190 2wd e-Power '22
+3569	-	NISMO R34 GT-R Z-tune '05
+3576	-	Honda N-ONE RS '22
+3579	-	AFEELA 1 '26
+3581	-	Chevrolet Corvette CX Concept '25
+3582	-	Chevrolet Corvette CX.R Vision Gran Turismo Concept
+729	-	Renault Avantime 3.0 V6 24V '02
+3577	-	Opel Corsa GSE Vision Gran Turismo
+3578	-	MAZDA SPIRIT RACING ROADSTER 12R '25
+3583	-	Toyota RAV4 Adventure '20
+3584	-	Toyota Land Cruiser FJ40V '74
+3585	-	Hyundai ELANTRA N '23
+51	-	Mitsubishi FTO GP Version R '97
+1427	-	Mine's BNR34 GT-R N1 base
+3575	-	Fiat Panda 30 CL '85
+3586	-	Polestar 5 Performance
+3587	-	Ferrari 296 GTB '22
+3588	-	Ferrari 296 GT3 '23
+3589	-	Gran Turismo F3500-B
+3591	-	Renault Espace F1 '95
+3593	-	Volkswagen Beetle 1966 Desert Racer
+3594	-	Ford Mustang 2015 American Racer
+3595	-	Nissan Skyline GT-R GP-Tuned (KPGC10)
+3596	-	Toyota Supra GT Road Car (JZA80)
+3597	-	Porsche 911 Turbo Rally (930)
+3598	-	Toyota AE86 Levin D-Tuned
+3590	-	Hyundai ELANTRA N TC '24
+3599	-	Xiaomi SU7 Ultra '25
+3600	-	Porsche 911 GT3 R (992) '22
+3592	-	Chevrolet Camaro 1969 Race-Mod
+3601	-	Renault Captur S Edition TCe 140 '21
+967	-	Mazda efini RX-7 Type R (FD) '91
+3440	-	Porsche 911 Turbo S Leichtbau (964) '93
+3602	-	Yangwang U9 '24
+3603	-	Renault Twingo '93
+3604	-	BMW M Hybrid V8 '25
+3605	-	Ferrari 499P '23
+3606	-	Peugeot 9X8 '25
+3607	-	Porsche 963 '24
+3608	-	Porsche 911 Turbo S Safety Car (992)
+3395	-	Caterham Seven Superlight R500 '08
+3610	-	Hyundai IONIQ 6N '25
+3611	-	Toyota Mark II Tourer V '97
+3612	-	Toyota Chaser Tourer V '97
+683	-	Honda Civic Si Group A version '87
+3609	-	Mazda RX-VISION GT3 EVO '26
+3653	-	Citroen 2 CV 6 Charleston '86
+3654	-	Ferrari F355 Berlinetta '94
+3655	-	Honda Step WGN Spada Premium Line '23
+3656	-	Xiaomi VGT
+865	-	BMW M5 '05
+3448	-	BMW 2002 Turbo '74
+3657	-	HRC Prelude Gr.3
+3658	-	Toyota GR86 Drift Car '24
+3659	-	Toyota Prius Z Plug-in Hybrid '23
+3660	-	Xiaomi U9 Xtreme '26
+3661	-	HRC NSX Gr.4

@@ -127,6 +127,7 @@ GIMX runs.
 | **Lock-up** | When a wheel locks under braking (ordinary braking does not count) | A slow, heavy shudder |
 | **Kerb / bump** | Kerbs, bumps, crests and landings (from the suspension and the vertical acceleration of the car) | Short jolts |
 | **Shift** | On each gear change | A short kick |
+| **Impact** | When you hit a wall or another car (a sudden jump of the car's horizontal acceleration) | A hard jolt that dies away within half a second |
 
 **Strength**
 - **Strength** (top, 0–100 %, default 35 %) sets all effects at once.
@@ -142,6 +143,24 @@ GIMX runs.
   you drive and in replays.
 - **Test vibration** plays a gentle fixed vibration at the chosen strength, so you can check the effects
   reach your wheel without starting GT7. It stops when you leave the tab.
+
+### 4.4 Own settings for every racing car
+
+![The Car card](screenshots/car-settings.png)
+
+GT7 tells which car you drive. The **Car** card shows its name and group. For **Gr.1, Gr.2, Gr.3 and Gr.4
+cars** the strengths are kept per car:
+
+- Move *Strength* or any effect slider while driving such a car: the car gets its own settings, saved at once.
+  The card says *Own settings for this car loaded*, and values that differ from your standard settings are blue.
+- The next time you drive that car, its settings are loaded by themselves.
+- **Reset to standard** forgets the car's own settings. The list *Cars with their own settings* shows every car
+  that has some; ✕ removes one.
+- Road cars and all other cars use your **standard settings**; moving a slider there changes the standard ones.
+- Untick *Remember settings per car (Gr.1–Gr.4)* to use the standard settings for every car.
+
+The car names and groups come from the [gt7info](https://github.com/ddm999/gt7info) car list that is built into the
+app. A car GT7 added after that list is shown as *Car #number* and uses the standard settings.
 
 **Record CSV** writes the telemetry and the computed effects of a lap to a CSV file in the `recordings`
 folder next to `GimxCockpit.exe`. It is meant for tuning the effects.
@@ -206,3 +225,5 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (source and details in [`g
 - *Kerb / bump* reads the suspension, so it can also react when the whole car shakes. At the rev limiter it is
   turned down by itself; a kerb hit right at the limiter is felt more weakly.
 - GT7 does not report the surface (tarmac, grass, gravel), so there are no surface effects.
+- *Impact* reacts to sudden jumps of the car's acceleration above anything normal driving shows (hard braking
+  and kerbs stayed well below it in test laps). Turn its slider down if contact-heavy races feel too busy.

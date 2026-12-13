@@ -34,6 +34,7 @@ namespace GimxCockpit.UI
         readonly BarMeter lockup = Bar("Lock-up", Theme.Warn);
         readonly BarMeter kerb = Bar("Kerb / bump", Theme.Accent);
         readonly BarMeter shiftBar = Bar("Shift", Theme.Accent);
+        readonly BarMeter impactBar = Bar("Impact", Theme.Warn);
         readonly FlatButton recordBtn = new FlatButton("● Record CSV") { Width = 150, Height = 30 };
         readonly Label recordState = new Label { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
         readonly FlatButton ffbBtn = new FlatButton("Enrich FFB with telemetry: OFF") { Width = 250, Height = 30 };
@@ -44,20 +45,34 @@ namespace GimxCockpit.UI
         readonly Label ffbState = new Label { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft };
         readonly FlowLayoutPanel flow;
 
+        // ---- effect strengths per car (Gr.1-Gr.4) ----
+        sealed class TuningRow { public string Key; public TrackBar Slider; public Label Pct; }
+        readonly System.Collections.Generic.List<TuningRow> tuningRows = new System.Collections.Generic.List<TuningRow>();
+        int carId;                    // GT7 car being driven (or last driven); 0 = none yet
+        readonly Panel carCard = new Panel { Height = 132, BackColor = Theme.PanelHi, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 6, 0, 6) };
+        readonly Label carName = new Label { AutoSize = true, Font = Theme.Section, ForeColor = Theme.Text, UseMnemonic = false };
+        readonly Label carBadge = new Label { AutoSize = true, Font = Theme.Bold, Padding = new Padding(6, 1, 6, 1), UseMnemonic = false };
+        readonly Label carNumber = new Label { AutoSize = true, Font = Theme.Small, ForeColor = Theme.Muted };
+        readonly Label carStatus = new Label { AutoSize = false, Height = 20, Font = Theme.Bold, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly Label carHint = new Label { AutoSize = false, Height = 20, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly FlatButton carReset = new FlatButton("Reset to standard", Theme.Border) { Width = 150, Height = 28 };
+        readonly CheckBox perCar = new CheckBox { Text = "Remember settings per car (Gr.1–Gr.4)", AutoSize = true, ForeColor = Theme.Text, UseMnemonic = false };
+        readonly FlowLayoutPanel savedList = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, BackColor = Theme.Panel, Margin = new Padding(0) };
+
         static BarMeter Bar(string caption, Color c, bool centered = false)
         {
             return new BarMeter { Caption = caption, BarColor = c, Centered = centered, Height = 44, Margin = new Padding(0, 0, 0, 4) };
         }
 
-        // an effect preview bar with its own strength slider (0..200 %) on the right
-        Control EffectRow(BarMeter bar, Func<double> get, Action<double> set)
+        // an effect preview bar with its own strength slider (0..200 %) on the right; the value belongs to
+        // the car being driven if it is a Gr.1-Gr.4 car, otherwise to the standard settings
+        Control EffectRow(BarMeter bar, string key)
         {
             var panel = new Panel { Height = 48, Margin = new Padding(0, 0, 0, 4), BackColor = Theme.Panel };
             var slider = new TrackBar { Minimum = 0, Maximum = 200, TickStyle = TickStyle.None, Dock = DockStyle.Right, Width = 120, Height = 46, BackColor = Theme.Panel };
             var pct = new Label { Dock = DockStyle.Right, Width = 44, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight };
-            slider.Value = (int)Math.Round(Math.Max(0, Math.Min(2, get())) * 100);
-            pct.Text = slider.Value + "%";
-            slider.Scroll += (s, e) => { set(slider.Value / 100.0); app.Settings.Save(); pct.Text = slider.Value + "%"; };
+            tuningRows.Add(new TuningRow { Key = key, Slider = slider, Pct = pct });
+            slider.Scroll += (s, e) => ChangeTuning(key, slider.Value / 100.0);
             bar.Dock = DockStyle.Fill;
             bar.Margin = new Padding(0);
             panel.Controls.Add(bar);
@@ -102,16 +117,22 @@ namespace GimxCockpit.UI
             flow.Controls.Add(throttle);
             flow.Controls.Add(brake);
             foreach (var b in slip) flow.Controls.Add(b);
+            flow.Controls.Add(Section("Car"));
+            BuildCarCard();
+            flow.Controls.Add(carCard);
             flow.Controls.Add(Section("Effect preview & per-effect strength"));
-            flow.Controls.Add(EffectRow(engine, () => app.Settings.FfbGainEngine, v => app.Settings.FfbGainEngine = v));
-            flow.Controls.Add(EffectRow(rev, () => app.Settings.FfbGainRev, v => app.Settings.FfbGainRev = v));
-            flow.Controls.Add(EffectRow(spin, () => app.Settings.FfbGainSpin, v => app.Settings.FfbGainSpin = v));
-            flow.Controls.Add(EffectRow(lockup, () => app.Settings.FfbGainLock, v => app.Settings.FfbGainLock = v));
-            flow.Controls.Add(EffectRow(kerb, () => app.Settings.FfbGainKerb, v => app.Settings.FfbGainKerb = v));
-            flow.Controls.Add(EffectRow(shiftBar, () => app.Settings.FfbGainShift, v => app.Settings.FfbGainShift = v));
+            flow.Controls.Add(EffectRow(engine, "engine"));
+            flow.Controls.Add(EffectRow(rev, "rev"));
+            flow.Controls.Add(EffectRow(spin, "spin"));
+            flow.Controls.Add(EffectRow(lockup, "lock"));
+            flow.Controls.Add(EffectRow(kerb, "kerb"));
+            flow.Controls.Add(EffectRow(shiftBar, "shift"));
+            flow.Controls.Add(EffectRow(impactBar, "impact"));
             var statusHost = new Panel { Height = 24, BackColor = Theme.Panel };
             statusHost.Controls.Add(status);
             flow.Controls.Add(statusHost);
+            flow.Controls.Add(Section("Cars with their own settings"));
+            flow.Controls.Add(savedList);
 
             flow.Controls.Add(Section("Record a lap to CSV (for tuning the effects)"));
             var recHost = new Panel { Height = 34, BackColor = Theme.Panel };
@@ -132,14 +153,7 @@ namespace GimxCockpit.UI
             ffbBtn.Margin = ffbTestBtn.Margin = new Padding(0, 0, 8, 0);
             ffbButtons.Controls.Add(ffbBtn);
             ffbButtons.Controls.Add(ffbTestBtn);
-            strength.Value = (int)Math.Round(Math.Max(0, Math.Min(1, app.Settings.FfbStrength)) * 100);
-            strength.Scroll += (s, e) =>
-            {
-                app.Settings.FfbStrength = strength.Value / 100.0;
-                app.Settings.Save();
-                strengthLabel.Text = "Strength " + strength.Value + "%";
-            };
-            strengthLabel.Text = "Strength " + strength.Value + "%";
+            strength.Scroll += (s, e) => ChangeTuning("strength", strength.Value / 100.0);
             ffbButtons.Controls.Add(strengthLabel);
             ffbButtons.Controls.Add(strength);
             var ffbStateHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
@@ -147,6 +161,7 @@ namespace GimxCockpit.UI
             ffbBar.Controls.Add(ffbStateHost);
             ffbBar.Controls.Add(ffbButtons);
             ffbBtn.Click += (s, e) => ToggleFfbEnabled();
+            RefreshCar();
             ffbTestBtn.Click += (s, e) => ToggleFfbTest();
             UpdateFfbUi();
 
@@ -187,14 +202,14 @@ namespace GimxCockpit.UI
             else if (on)
             {
                 ffbState.ForeColor = Theme.Ok;
-                ffbState.Text = "ON – engine, kerbs, lock-up, wheelspin and shifts are added to the steering force while you drive. "
+                ffbState.Text = "ON – engine, kerbs, lock-up, wheelspin, shifts and impacts are added to the steering force while you drive. "
                     + "Effects pause automatically in menus." + hint;
             }
             else
             {
                 ffbState.ForeColor = Theme.Muted;
                 ffbState.Text = "Off – only the plain steering force from GT7 reaches the wheel. "
-                    + "Turn on to feel engine, kerbs, lock-up, wheelspin and shifts." + hint;
+                    + "Turn on to feel engine, kerbs, lock-up, wheelspin, shifts and impacts." + hint;
             }
         }
 
@@ -244,6 +259,119 @@ namespace GimxCockpit.UI
             }
         }
 
+        // ---- the "Car" card and the per-car strengths ----
+
+        void BuildCarCard()
+        {
+            var line1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 30, WrapContents = false, BackColor = Theme.PanelHi, Padding = new Padding(0) };
+            carName.Margin = new Padding(0, 2, 10, 0);
+            carBadge.Margin = new Padding(0, 5, 10, 0);
+            carNumber.Margin = new Padding(0, 8, 0, 0);
+            line1.Controls.Add(carName); line1.Controls.Add(carBadge); line1.Controls.Add(carNumber);
+            carStatus.Dock = DockStyle.Top; carHint.Dock = DockStyle.Top;
+            var line4 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 34, WrapContents = false, BackColor = Theme.PanelHi, Padding = new Padding(0, 4, 0, 0) };
+            carReset.Margin = new Padding(0, 0, 14, 0);
+            perCar.Margin = new Padding(0, 5, 0, 0);
+            line4.Controls.Add(carReset); line4.Controls.Add(perCar);
+            // docked to the top: added bottom-up
+            carCard.Controls.Add(line4); carCard.Controls.Add(carHint); carCard.Controls.Add(carStatus); carCard.Controls.Add(line1);
+            perCar.Checked = app.Settings.PerCarFfb;
+            perCar.CheckedChanged += (s, e) => { app.Settings.PerCarFfb = perCar.Checked; app.Settings.Save(); RefreshCar(); };
+            carReset.Click += (s, e) => { app.Settings.ForgetCar(carId); app.Settings.Save(); RefreshCar(); };
+        }
+
+        void ChangeTuning(string key, double value)
+        {
+            app.Settings.SetTuning(carId, key, value);
+            app.Settings.Save();
+            RefreshCar();
+        }
+
+        /// <summary>Shows the car being driven and puts the sliders to the strengths that apply to it.</summary>
+        void RefreshCar()
+        {
+            var st = app.Settings;
+            string group = CarDb.RaceGroup(carId);
+            bool own = st.HasOwnTuning(carId);
+            var eff = st.EffectiveTuning(carId);
+            var std = st.StandardTuning();
+
+            carName.Text = carId > 0 ? CarDb.Name(carId) : "No car yet";
+            carNumber.Text = carId > 0 ? "GT7 car #" + carId : "";
+            carBadge.Visible = carId > 0;
+            carBadge.Text = group ?? "Road car";
+            carBadge.BackColor = group != null ? Theme.Accent : Theme.Border;
+            carBadge.ForeColor = group != null ? Color.FromArgb(11, 18, 32) : Theme.Text;
+            carReset.Visible = own;
+            if (carId <= 0)
+            {
+                carStatus.ForeColor = Theme.Muted; carStatus.Text = "Standard settings";
+                carHint.Text = "Drive a car in GT7: Gr.1–Gr.4 cars can have their own settings.";
+            }
+            else if (group == null)
+            {
+                carStatus.ForeColor = Theme.Text; carStatus.Text = "Standard settings";
+                carHint.Text = "Only Gr.1–Gr.4 cars get their own settings. Changes here change your standard settings.";
+            }
+            else if (!st.PerCarFfb)
+            {
+                carStatus.ForeColor = Theme.Text; carStatus.Text = "Standard settings (per-car settings are off)";
+                carHint.Text = "Tick the box below to give Gr.1–Gr.4 cars their own settings.";
+            }
+            else if (own)
+            {
+                carStatus.ForeColor = Theme.Ok; carStatus.Text = "✓ Own settings for this car loaded";
+                carHint.Text = "Changes are saved for this car and loaded the next time you drive it.";
+            }
+            else
+            {
+                carStatus.ForeColor = Theme.Text; carStatus.Text = "Standard settings";
+                carHint.Text = "Move a slider to give this car its own settings.";
+            }
+
+            int sv = (int)Math.Round(Math.Max(0, Math.Min(1, eff.Strength)) * 100);
+            if (strength.Value != sv) strength.Value = sv;
+            strengthLabel.Text = "Strength " + sv + "%";
+            strengthLabel.ForeColor = own && Math.Abs(eff.Strength - std.Strength) > 0.004 ? Theme.Accent : Theme.Muted;
+            foreach (var r in tuningRows)
+            {
+                double v = eff.Get(r.Key);
+                int iv = (int)Math.Round(Math.Max(0, Math.Min(2, v)) * 100);
+                if (r.Slider.Value != iv) r.Slider.Value = iv;
+                r.Pct.Text = iv + "%";
+                r.Pct.ForeColor = own && Math.Abs(v - std.Get(r.Key)) > 0.004 ? Theme.Accent : Theme.Muted;
+            }
+            RebuildSavedList();
+        }
+
+        string savedListKey;
+        void RebuildSavedList()
+        {
+            var ids = app.Settings.SavedCars();
+            string key = carId + ":" + string.Join(",", ids.Select(i => i.ToString()).ToArray());
+            if (key == savedListKey) return;    // unchanged: don't rebuild while a slider is dragged
+            savedListKey = key;
+            savedList.SuspendLayout();
+            foreach (Control c in savedList.Controls.Cast<Control>().ToList()) { savedList.Controls.Remove(c); c.Dispose(); }
+            int w = Math.Max(200, flow.ClientSize.Width - 24);
+            if (ids.Count == 0)
+                savedList.Controls.Add(new Label { Text = "None yet: move a slider while driving a Gr.1–Gr.4 car.", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 2, 0, 6), UseMnemonic = false });
+            foreach (int id in ids)
+            {
+                int car = id;
+                var row = new Panel { Width = w, Height = 30, BackColor = Theme.Panel, Margin = new Padding(0) };
+                var del = new FlatButton("✕") { Width = 34, Height = 26, Dock = DockStyle.Right };
+                del.Click += (s, e) => { app.Settings.ForgetCar(car); app.Settings.Save(); RefreshCar(); };
+                var grp = new Label { Dock = DockStyle.Left, Width = 52, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, Font = Theme.Bold,
+                                      Text = CarDb.RaceGroup(car) ?? "–" };
+                var text = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Text, UseMnemonic = false,
+                                       Text = CarDb.Name(car) + (car == carId ? "     (driving now)" : "") };
+                row.Controls.Add(text); row.Controls.Add(grp); row.Controls.Add(del);
+                savedList.Controls.Add(row);
+            }
+            savedList.ResumeLayout();
+        }
+
         static Label Section(string t) { return new Label { Text = t, UseMnemonic = false, AutoSize = false, Height = 26, Font = Theme.Bold, ForeColor = Theme.Muted, TextAlign = ContentAlignment.BottomLeft }; }
 
         void LayoutWidths()
@@ -251,6 +379,7 @@ namespace GimxCockpit.UI
             int w = flow.ClientSize.Width - 24;
             if (w < 50) return;
             foreach (Control c in flow.Controls) c.Width = w;
+            foreach (Control c in savedList.Controls) if (c is Panel) c.Width = w;
         }
 
 
@@ -270,6 +399,8 @@ namespace GimxCockpit.UI
             string ip = app.Settings.Ps5Ip;
             if (string.IsNullOrEmpty(ip)) { status.Text = "No PS5 IP set — enter it in Settings to see GT7 data (the wheel above still works)."; ClearTelemetry(); return; }
 
+            if (rx.Connected && t.Valid && t.CarId > 0 && t.CarId != carId) { carId = t.CarId; RefreshCar(); }
+
             if (rx.Connected && t.Valid)
             {
                 readout.ForeColor = Theme.Text;
@@ -278,7 +409,7 @@ namespace GimxCockpit.UI
                 brake.Set(t.Brake01);
                 for (int i = 0; i < 4; i++) { float s = t.Slip(i); slip[i].Set(Clamp(s - 1, -1, 1), s.ToString("0.00")); }
                 engine.Set(e.EngineAmp, ((int)(e.EngineAmp * 100)) + "% @ " + ((int)e.EngineHz) + " Hz");
-                rev.Set(e.RevLimit); spin.Set(e.Wheelspin); lockup.Set(e.Lockup); kerb.Set(e.Kerb); shiftBar.Set(e.Shift);
+                rev.Set(e.RevLimit); spin.Set(e.Wheelspin); lockup.Set(e.Lockup); kerb.Set(e.Kerb); shiftBar.Set(e.Shift); impactBar.Set(e.Impact);
                 tyres.Set(t.TyreTemp);
                 status.Text = "GT7 connected to " + ip + "   (" + rx.PacketsPerSecond + " packets/s)   —   reading only";
             }
@@ -302,7 +433,7 @@ namespace GimxCockpit.UI
         {
             throttle.Set(0); brake.Set(0);
             foreach (var b in slip) b.Set(0, "–");
-            engine.Set(0); rev.Set(0); spin.Set(0); lockup.Set(0); kerb.Set(0); shiftBar.Set(0);
+            engine.Set(0); rev.Set(0); spin.Set(0); lockup.Set(0); kerb.Set(0); shiftBar.Set(0); impactBar.Set(0);
             tyres.Set(null);
         }
 

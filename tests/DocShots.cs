@@ -90,6 +90,11 @@ static class DocShots
             settings.FfbStrength = 0.35;
             settings.ReconnectButton = new InputRef { DeviceName = "FANATEC Wheel", DeviceId = 0, Index = 18 };
             settings.FfbToggleButton = new InputRef { DeviceName = "FANATEC Wheel", DeviceId = 0, Index = 19 };
+            // the Gr.3 car of tests/fake/fake-ps5.py has its own settings, as do two more cars
+            settings.SetTuning(3405, "strength", 0.30); settings.SetTuning(3405, "engine", 0.8); settings.SetTuning(3405, "spin", 1.4);
+            settings.SetTuning(3405, "lock", 1.2); settings.SetTuning(3405, "kerb", 0.7);
+            settings.SetTuning(3245, "kerb", 0.9);
+            settings.SetTuning(296, "engine", 1.2);
             settings.Save();
 
             Application.EnableVisualStyles();
@@ -125,6 +130,10 @@ static class DocShots
             ClickTab(form, 2);
             Wait(3000);
             Shot("telemetry.png", client());
+            var tpage = FindType(form, "TelemetryPage");
+            var card = (Control)tpage.GetType().GetField("carCard", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(tpage);
+            var cr = card.RectangleToScreen(card.ClientRectangle); cr.Inflate(8, 8);
+            Shot("car-settings.png", cr);
             form.Height -= 230;
 
             ClickTab(form, 4);

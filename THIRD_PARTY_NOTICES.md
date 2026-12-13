@@ -14,6 +14,7 @@ The GIMX Cockpit release zip contains, besides GIMX Cockpit itself (GPL-3.0, see
 | GNU gettext runtime (libintl) | `libintl-8.dll` | LGPL-2.1 or later | https://www.gnu.org/software/gettext/ |
 | XZ Utils (liblzma) | `liblzma-5.dll` | 0BSD / public domain | https://tukaani.org/xz/ |
 | zlib | `zlib1.dll` | zlib | https://zlib.net |
+| gt7info car list (built into `GimxCockpit.exe`, from `assets/gt7-cars.tsv`) | – | MIT No Attribution | https://github.com/ddm999/gt7info |
 
 The DLLs other than `libgimxinput.dll` and `libgimxserial.dll` are the unchanged files of the official GIMX 8.0
 Windows release, which takes them from MSYS2 (sources of the MSYS2 packages:
