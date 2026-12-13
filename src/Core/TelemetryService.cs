@@ -75,9 +75,6 @@ namespace GimxCockpit.Core
 
             // the receiver runs while the tab needs it, while FFB is on, or while recording
             bool needRx = hasIp && (DisplayWanted || ffbOn || FfbTest);
-            int port = settings != null ? settings.TelemetryPort : TelemetryReceiver.DefaultReceivePort;
-            if (needRx && Rx.Running && Rx.ActivePort != 0 && Rx.ActivePort != port && !Rx.Recording) Rx.Stop();   // port changed in Settings
-            Rx.ReceivePort = port;
             if (needRx && !Rx.Running) Rx.Start(ip);
             else if (!needRx && Rx.Running && !Rx.Recording) Rx.Stop();
 
