@@ -141,8 +141,8 @@ GIMX runs.
   the *Profile* tab). The FFB button works while you drive.
 - The effects **pause by themselves** in menus and whenever the engine is not running. They play while
   you drive and in replays.
-- **▶ next to each effect** plays that effect on its own for 3 seconds, at the strength it has now (the car's
-  or the standard one), so you can feel and tune it without driving. Press ■ to stop early. GIMX must be running.
+- **▶ next to each effect** plays that effect on its own for 3 seconds (*Impact*: one single hit, exactly as
+  while driving), at the strength it has now (the car's or the standard one), so you can feel and tune it without driving. Press ■ to stop early. GIMX must be running.
 - **Test vibration** plays a gentle fixed vibration at the chosen strength, so you can check the effects
   reach your wheel without starting GT7. It stops when you leave the tab.
 

@@ -20,8 +20,15 @@ namespace GimxCockpit.Core
         volatile string testEffect;
         DateTime testStart, testUntil;
         public const double EffectTestSeconds = 3.0;
+        static readonly double ImpactDecay = new EffectSettings().ImpactDecay;   // same die-away as the real effect
         public string TestEffect { get { return testEffect; } }
-        public void StartEffectTest(string key) { testStart = DateTime.UtcNow; testUntil = testStart.AddSeconds(EffectTestSeconds); testEffect = key; }
+        public const double ImpactTestSeconds = 0.8;     // one hit, exactly as while driving, then it has died away
+        public void StartEffectTest(string key)
+        {
+            testStart = DateTime.UtcNow;
+            testUntil = testStart.AddSeconds(key == "impact" ? ImpactTestSeconds : EffectTestSeconds);
+            testEffect = key;
+        }
         public void StopEffectTest() { testEffect = null; }         // diagnostic fixed test vibration
         public long FfbPacketsSent;
 
@@ -102,7 +109,7 @@ namespace GimxCockpit.Core
                     case "lock": lck = 0.6f * g; break;
                     case "kerb": krb = (s % 0.45) < 0.12 ? 0.8f * g : 0f; break;                         // a row of kerb hits
                     case "shift": sft = (float)Math.Exp(-(s % 0.8) / 0.12) * g; break;                     // a shift every 0.8 s
-                    case "impact": krb = (float)Math.Exp(-((s + 0.6) % 1.4) / 0.18) * g; break;            // a hit every 1.4 s (shares the kerb channel)
+                    case "impact": krb = (float)Math.Exp(-s / ImpactDecay) * g; break;                     // one hit, 1:1 as while driving (kerb channel)
                 }
                 ffb.Send(strength, engAmp, engHz, rev, spin, lck, krb, sft);
                 FfbPacketsSent++;
