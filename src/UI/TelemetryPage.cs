@@ -333,8 +333,10 @@ namespace GimxCockpit.UI
             // in-game wheel from GT7 telemetry (packet B)
             if (haveTelemetry && t.Valid && t.HasMotion)
             {
-                double deg = t.SteerAngle * 180.0 / Math.PI;
-                gameWheel.Set(deg, Math.Min(1.0, Math.Abs(deg) / 180.0), false,
+                // GT7 counts the wheel rotation positive to the LEFT; the other two wheels count right as positive
+                double deg = -t.SteerAngle * 180.0 / Math.PI;
+                double gameHalf = app.GimxRunning ? app.GameRange / 2 : 0;   // LEDs: share of the game's range, like the console wheel
+                gameWheel.Set(deg, gameHalf > 0 ? Math.Min(1.0, Math.Abs(deg) / gameHalf) : 0, false,
                               ((int)Math.Round(deg)) + "°", "IN GAME", "In-game (GT7)");
             }
             else

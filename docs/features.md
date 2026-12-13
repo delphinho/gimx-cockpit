@@ -106,7 +106,7 @@ port **33740**. If Windows asks whether to allow GIMX Cockpit on the network, al
 - **Three wheels:**
   - *Real wheel*: your wheel base,
   - *To console (GIMX)*: what GIMX sends to the console,
-  - *In-game (GT7)*: the steering wheel in the car, as GT7 reports it (±180° at full lock).
+  - *In-game (GT7)*: the steering wheel in the car, as GT7 reports it.
 
   If all three agree, the whole chain from your hands to the car works as it should.
 - **rpm, gear, speed**, **throttle** and **brake**.

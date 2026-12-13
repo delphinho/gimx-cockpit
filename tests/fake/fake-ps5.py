@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Fake PS5 for the documentation screenshots: answers the GT7 telemetry heartbeat on 127.0.0.1:33739
 # with encrypted packets of type "B" (316 bytes) at 60 Hz, like a car at 162 km/h in 4th gear.
-# The in-game wheel is turned 60 degrees (GT7 shows +-180 degrees at full lock): GIMX sends 150 degrees
-# of a 900 degree game range (tests/fake/readme-gimx.sh), i.e. 1/3 of the way to full lock.
+# The in-game wheel is turned 150 degrees to the right, the same angle GIMX sends to the console
+# (tests/fake/readme-gimx.sh: a 900 degree game range, 1/3 of the way to full lock).
 # Needs: pip install pycryptodome
 import math, socket, struct, time
 from Crypto.Cipher import Salsa20
@@ -33,7 +33,7 @@ def packet(tms):
         struct.pack_into('<f', p, 0x60 + i * 4, temp)
     for i in range(4):                                        # a slightly bumpy road
         struct.pack_into('<f', p, 0xC4 + i * 4, 0.1 + 0.003 * math.sin(tms / 9.0 + i))
-    struct.pack_into('<f', p, 296, math.radians(60))          # in-game wheel rotation
+    struct.pack_into('<f', p, 296, math.radians(-150))        # in-game wheel rotation (GT7: positive = left)
     struct.pack_into('<f', p, 300, 0.0)                       # steering velocity
     struct.pack_into('<f', p, 304, -9.0)                      # sway (cornering)
     struct.pack_into('<f', p, 308, 2.0 * math.sin(tms / 70.0))  # heave

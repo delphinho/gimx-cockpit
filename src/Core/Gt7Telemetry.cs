@@ -25,7 +25,7 @@ namespace GimxCockpit.Core
         public float MaxAlertRpm;
         // packet B (motion) – only present when HasMotion is true
         public bool HasMotion;
-        public float SteerAngle;     // in-game steering wheel rotation, radians
+        public float SteerAngle;     // in-game steering wheel rotation, radians, as GT7 sends it: positive = turned LEFT
         public float SteerVel;       // steering angular velocity, rad/s
         public float Sway;           // lateral (X) acceleration
         public float Heave;          // vertical (Y) acceleration
