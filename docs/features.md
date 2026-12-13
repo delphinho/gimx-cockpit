@@ -234,5 +234,8 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (source and details in [`g
 - *Kerb / bump* reads the suspension, so it can also react when the whole car shakes. At the rev limiter it is
   turned down by itself; a kerb hit right at the limiter is felt more weakly.
 - GT7 does not report the surface (tarmac, grass, gravel), so there are no surface effects.
+- **Only one program per PC** can receive GT7's telemetry. To use SimHub or another telemetry app as well, run it
+  on another PC (or use a phone or tablet dashboard). If that device asks GT7 for the smaller packet A, the in-game
+  wheel, the bump part of *Kerb / bump* and *Impact* can be missing while it is connected.
 - *Impact* reacts to sudden jumps of the car's acceleration above anything normal driving shows (hard braking
   and kerbs stayed well below it in test laps). Turn its slider down if contact-heavy races feel too busy.

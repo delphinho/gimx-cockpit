@@ -84,6 +84,16 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (details and source in [`g
 You can also use GIMX Cockpit with an original GIMX installation (choose its `gimx.exe` under *Settings*);
 these features are then not available.
 
+### Using SimHub or other telemetry apps
+
+GT7 sends its telemetry to port 33740, and **only one program per PC** can receive it. So SimHub (or any other
+telemetry app) and GIMX Cockpit cannot both read GT7 on the same PC. If you want both, run SimHub on **another PC**;
+a phone or tablet dashboard works too, as each device asks GT7 for the data on its own.
+
+One thing to know: GIMX Cockpit asks GT7 for packet B, which includes the steering angle and the car's motion. If
+another device asks for the smaller packet A, GT7 may send that instead; then the in-game wheel, the bump part of
+*Kerb / bump* and *Impact* can be missing while that device is connected. All other effects keep working.
+
 ## Requirements
 
 - Windows 10 or 11, 64 bit (.NET Framework 4.8, included in Windows)
@@ -128,7 +138,7 @@ If the console loses the wheel while driving: hold **Reconnect** for 1 second, t
 | Steering too fast or too slow | *Wheel base range* must match the range set in your wheel base's software |
 | Message *adjust your wheel range to …* | You are using an original gimx.exe; the improved one scales the steering itself |
 | *Detect* finds no PS5 | Switch the PS5 on (a menu is enough), check that PC and PS5 are on the same network, or type the PS5's IP (PS5: *Settings → Network → Connection Status*) |
-| GT7 Telemetry shows no data | Allow GIMX Cockpit through the Windows firewall (incoming UDP, port 33740). Close other telemetry apps that use port 33740 |
+| GT7 Telemetry shows no data | Allow GIMX Cockpit through the Windows firewall (incoming UDP, port 33740). Close other telemetry apps on this PC (SimHub …): only one program per PC can receive the GT7 data. Run them on another PC instead |
 | No telemetry effects on the wheel | GIMX must be running with the improved gimx.exe, *Enrich FFB* must be ON and the car's engine running. Try *Test vibration* |
 | Telemetry effects too strong | Lower *Strength* or single effects; a high torque setting on the wheel base makes them stronger too |
 
