@@ -49,7 +49,7 @@ namespace GimxCockpit.UI
         sealed class TuningRow { public string Key; public TrackBar Slider; public Label Pct; }
         readonly System.Collections.Generic.List<TuningRow> tuningRows = new System.Collections.Generic.List<TuningRow>();
         int carId;                    // GT7 car being driven (or last driven); 0 = none yet
-        readonly Panel carCard = new Panel { Height = 132, BackColor = Theme.PanelHi, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 6, 0, 6) };
+        readonly Panel carCard = new Panel { Height = 160, BackColor = Theme.PanelHi, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 6, 0, 6) };
         readonly Label carName = new Label { AutoSize = true, Font = Theme.Section, ForeColor = Theme.Text, UseMnemonic = false };
         readonly Label carBadge = new Label { AutoSize = true, Font = Theme.Bold, Padding = new Padding(6, 1, 6, 1), UseMnemonic = false };
         readonly Label carNumber = new Label { AutoSize = true, Font = Theme.Small, ForeColor = Theme.Muted };
@@ -57,6 +57,7 @@ namespace GimxCockpit.UI
         readonly Label carHint = new Label { AutoSize = false, Height = 20, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false };
         readonly FlatButton carReset = new FlatButton("Reset to standard", Theme.Border) { Width = 150, Height = 28 };
         readonly CheckBox perCar = new CheckBox { Text = "Remember settings per car (Gr.1–Gr.4)", AutoSize = true, ForeColor = Theme.Text, UseMnemonic = false };
+        readonly CheckBox alsoStd = new CheckBox { Text = "Also change my standard settings", AutoSize = true, ForeColor = Theme.Text, UseMnemonic = false };
         readonly FlowLayoutPanel savedList = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, BackColor = Theme.Panel, Margin = new Padding(0) };
 
         static BarMeter Bar(string caption, Color c, bool centered = false)
@@ -273,10 +274,15 @@ namespace GimxCockpit.UI
             carReset.Margin = new Padding(0, 0, 14, 0);
             perCar.Margin = new Padding(0, 5, 0, 0);
             line4.Controls.Add(carReset); line4.Controls.Add(perCar);
+            var line5 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 28, WrapContents = false, BackColor = Theme.PanelHi, Padding = new Padding(0, 2, 0, 0) };
+            alsoStd.Margin = new Padding(164, 2, 0, 0);
+            line5.Controls.Add(alsoStd);
             // docked to the top: added bottom-up
-            carCard.Controls.Add(line4); carCard.Controls.Add(carHint); carCard.Controls.Add(carStatus); carCard.Controls.Add(line1);
+            carCard.Controls.Add(line5); carCard.Controls.Add(line4); carCard.Controls.Add(carHint); carCard.Controls.Add(carStatus); carCard.Controls.Add(line1);
             perCar.Checked = app.Settings.PerCarFfb;
             perCar.CheckedChanged += (s, e) => { app.Settings.PerCarFfb = perCar.Checked; app.Settings.Save(); RefreshCar(); };
+            alsoStd.Checked = app.Settings.AlsoChangeStandard;
+            alsoStd.CheckedChanged += (s, e) => { app.Settings.AlsoChangeStandard = alsoStd.Checked; app.Settings.Save(); RefreshCar(); };
             carReset.Click += (s, e) => { app.Settings.ForgetCar(carId); app.Settings.Save(); RefreshCar(); };
         }
 
@@ -303,6 +309,7 @@ namespace GimxCockpit.UI
             carBadge.BackColor = group != null ? Theme.Accent : Theme.Border;
             carBadge.ForeColor = group != null ? Color.FromArgb(11, 18, 32) : Theme.Text;
             carReset.Visible = own;
+            alsoStd.Enabled = group != null && st.PerCarFfb;
             if (carId <= 0)
             {
                 carStatus.ForeColor = Theme.Muted; carStatus.Text = "Standard settings";
@@ -321,12 +328,16 @@ namespace GimxCockpit.UI
             else if (own)
             {
                 carStatus.ForeColor = Theme.Ok; carStatus.Text = "✓ Own settings for this car loaded";
-                carHint.Text = "Changes are saved for this car and loaded the next time you drive it.";
+                carHint.Text = st.AlsoChangeStandard
+                    ? "Changes are saved for this car and in your standard settings."
+                    : "Changes are saved for this car and loaded the next time you drive it.";
             }
             else
             {
                 carStatus.ForeColor = Theme.Text; carStatus.Text = "Standard settings";
-                carHint.Text = "Move a slider to give this car its own settings.";
+                carHint.Text = st.AlsoChangeStandard
+                    ? "Move a slider: this car gets its own settings, and your standard settings change too."
+                    : "Move a slider to give this car its own settings.";
             }
 
             int sv = (int)Math.Round(Math.Max(0, Math.Min(1, eff.Strength)) * 100);

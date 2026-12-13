@@ -186,6 +186,12 @@ static class CoreTests
         var ct2 = AppSettings.Load("/tmp/cockpit_cars.txt");
         T.Check(ct2.HasOwnTuning(3405) && Math.Abs(ct2.EffectiveTuning(3405).Kerb - 0.7) < 0.005 && Math.Abs(ct2.EffectiveTuning(3337).Spin - 1.4) < 0.005,
                 "per car: saved and reloaded");
+        ct2.AlsoChangeStandard = true;
+        ct2.SetTuning(3405, "impact", 0.0);
+        T.Check(Math.Abs(ct2.EffectiveTuning(3405).Impact) < 1e-9 && Math.Abs(ct2.FfbGainImpact) < 1e-9, "per car: also change standard");
+        ct2.AlsoChangeStandard = false;
+        ct2.SetTuning(3405, "impact", 0.5);
+        T.Check(Math.Abs(ct2.EffectiveTuning(3405).Impact - 0.5) < 1e-9 && Math.Abs(ct2.FfbGainImpact) < 1e-9, "per car: switch off = car only");
         ct2.PerCarFfb = false;
         T.Check(Math.Abs(ct2.EffectiveTuning(3405).Kerb - 1.0) < 1e-9, "per car: off = standard for every car");
         ct2.PerCarFfb = true;

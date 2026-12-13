@@ -29,6 +29,7 @@ namespace GimxCockpit.Core
         public double FfbGainImpact = 1.0;
         // effect strengths of single racing cars (Gr.1-Gr.4), by GT7 car id; all other cars use the fields above
         public bool PerCarFfb = true;
+        public bool AlsoChangeStandard = false;   // slider moves on a Gr.1-Gr.4 car change the standard settings too
         public readonly Dictionary<int, FfbTuning> CarTunings = new Dictionary<int, FfbTuning>();
         readonly object tuningGate = new object();
         public InputRef FfbToggleButton;           // wheel button that toggles the telemetry effects, null = none
@@ -73,6 +74,7 @@ namespace GimxCockpit.Core
                     case "ffb_gain_shift": s.FfbGainShift = ParseGain(v); break;
                     case "ffb_gain_impact": s.FfbGainImpact = ParseGain(v); break;
                     case "per_car_ffb": s.PerCarFfb = v != "0"; break;
+                    case "also_change_standard": s.AlsoChangeStandard = v == "1"; break;
                     case "restart_delay":
                         int d; if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out d)) s.RestartDelaySeconds = Math.Max(1, Math.Min(60, d));
                         break;
@@ -147,11 +149,13 @@ namespace GimxCockpit.Core
             return StandardTuning();
         }
 
-        /// <summary>Changes one strength for this car: a racing car gets (or keeps) its own settings, any other car changes the standard ones.</summary>
+        /// <summary>Changes one strength for this car: a racing car gets (or keeps) its own settings, any other car changes
+        /// the standard ones. With <see cref="AlsoChangeStandard"/> a racing car's change goes into the standard settings too.</summary>
         public void SetTuning(int carId, string key, double v)
         {
             int k = TuningCar(carId);
-            if (k == 0) { SetStandard(key, v); return; }
+            if (k == 0 || AlsoChangeStandard) SetStandard(key, v);
+            if (k == 0) return;
             lock (tuningGate)
             {
                 FfbTuning t;
@@ -197,6 +201,7 @@ namespace GimxCockpit.Core
                 "ffb_gain_shift=" + FfbGainShift.ToString("0.00", CultureInfo.InvariantCulture),
                 "ffb_gain_impact=" + FfbGainImpact.ToString("0.00", CultureInfo.InvariantCulture),
                 "per_car_ffb=" + (PerCarFfb ? "1" : "0"),
+                "also_change_standard=" + (AlsoChangeStandard ? "1" : "0"),
             };
             lock (tuningGate)
                 foreach (var kv in CarTunings.OrderBy(kv => kv.Key))

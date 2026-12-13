@@ -158,6 +158,8 @@ cars** the strengths are kept per car:
   that has some; ✕ removes one.
 - Road cars and all other cars use your **standard settings**; moving a slider there changes the standard ones.
 - Untick *Remember settings per car (Gr.1–Gr.4)* to use the standard settings for every car.
+- Tick *Also change my standard settings* to change your standard settings too while you tune a racing car:
+  a slider move then goes into this car's settings and into the standard ones.
 
 The car names and groups come from the [gt7info](https://github.com/ddm999/gt7info) car list that is built into the
 app. A car GT7 added after that list is shown as *Car #number* and uses the standard settings.
