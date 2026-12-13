@@ -85,8 +85,11 @@ namespace GimxCockpit.UI
             var bars = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, BackColor = Theme.Panel, Padding = new Padding(16, 8, 4, 0) };
             foreach (var b in new[] { gas, brake, clutch, ffb }) { b.Dock = DockStyle.Top; b.Margin = new Padding(0, 0, 0, 12); bars.Controls.Add(b); }
             sourceLabel.Margin = new Padding(0, 6, 0, 0);
-            sourceLabel.MaximumSize = new Size(420, 0);
+            sourceLabel.MaximumSize = new Size(260, 0);
             bars.Controls.Add(sourceLabel);
+            // one column as wide as the cell: a long label must not widen it (that cut off the values on the right)
+            bars.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            bars.Resize += (s, e) => sourceLabel.MaximumSize = new Size(Math.Max(120, bars.ClientSize.Width - 24), 0);
             liveGrid.Controls.Add(bars, 2, 0);
             live.Controls.Add(liveGrid);
             grid.Controls.Add(live, 0, 1);

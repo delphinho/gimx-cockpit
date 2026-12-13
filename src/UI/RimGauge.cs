@@ -76,8 +76,9 @@ namespace GimxCockpit.UI
             string deg = HasValue ? ((int)Math.Round(AngleDegrees)).ToString() + "°" : "–";
             var sz = TextRenderer.MeasureText(deg, Theme.Big);
             TextRenderer.DrawText(g, deg, Theme.Big, new Point((int)(cx - sz.Width / 2), (int)textY), AtLock ? Theme.Warn : Theme.Text);
-            var s2 = TextRenderer.MeasureText(Subtitle, Theme.Small);
-            TextRenderer.DrawText(g, Subtitle, Theme.Small, new Point((int)(cx - s2.Width / 2), (int)(textY + sz.Height)), Theme.Muted);
+            // centred under the wheel; wraps onto a second line when the column is narrow
+            TextRenderer.DrawText(g, Subtitle, Theme.Small, new Rectangle(2, (int)(textY + sz.Height), Width - 4, 34), Theme.Muted,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
         }
     }
 }
