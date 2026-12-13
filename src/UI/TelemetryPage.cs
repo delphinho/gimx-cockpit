@@ -447,6 +447,15 @@ namespace GimxCockpit.UI
                 r.Swatches.Add(sw);
                 swatches.Controls.Add(sw);
             }
+            if (key == "rev")
+            {
+                var startPct = new NumericUpDown { Minimum = 50, Maximum = 98, DecimalPlaces = 0, Increment = 1, Width = 52, Margin = new Padding(0, 4, 2, 0),
+                                                   Value = (decimal)Math.Max(50, Math.Min(98, app.Settings.Leds.ShiftStartPercent)) };
+                tip.SetToolTip(startPct, "The LEDs start at this % of the rpm where GT7 flashes its shift light; all blink from there on");
+                startPct.ValueChanged += (s, e) => { app.Settings.Leds.ShiftStartPercent = (double)startPct.Value; app.Settings.Save(); };
+                extra.Controls.Add(startPct);
+                extra.Controls.Add(new Label { Text = "% = start", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 8, 6, 0) });
+            }
             if (key == "laptime")
             {
                 var close = new NumericUpDown { Minimum = 0, Maximum = 5, DecimalPlaces = 1, Increment = 0.1m, Width = 52, Margin = new Padding(0, 4, 2, 0),

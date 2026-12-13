@@ -175,7 +175,7 @@ few seconds. **Default colours** puts all colours back.
 
 | Effect | LEDs | What it shows |
 |---|---|---|
-| **Shift lights** | 9 top LEDs | GT7's shift-light range of the car: the LEDs fill up across it (3 yellow, 3 red, 3 blue) and blink blue at the top |
+| **Shift lights** | 9 top LEDs | The LEDs fill up (3 yellow, 3 red, 3 blue) towards the rpm where GT7 flashes its own shift light, and from there on all blink blue. They start at 70 % of that rpm (adjustable) |
 | **Lock-up** | 3 left and 3 right | A locking wheel: 1 to 3 LEDs on each side from the bottom up, by how much it locks |
 | **Wheelspin** | 3 left and 3 right | The same for wheelspin; when both happen at once, the stronger one shows |
 | **Fuel** | bottom left and right | Yellow when the fuel lasts for less than 3 laps, red for less than 2; nothing if it lasts to the finish |

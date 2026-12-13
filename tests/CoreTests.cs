@@ -210,13 +210,16 @@ static class CoreTests
         Func<ushort[], int> lit = c => { int cnt = 0; foreach (var x in c) if (x != 0) cnt++; return cnt; };
         T.Check(ShiftLights.Green == 0x07E0 && ShiftLights.Yellow == 0x07FF && ShiftLights.Red == 0x001F && ShiftLights.Blue == 0xF800,
                 "shift lights: BGR565 colours as the Fanatec driver uses them");
-        T.Check(lit(ShiftLights.Compute(6000, 7000, 8000, 0)) == 0, "shift lights: off below the first shift light");
-        var half = ShiftLights.Compute(7500, 7000, 8000, 0);
+        // GT7's shift rpm 9200 (a Gr.3 car: limiter ~9600): the LEDs start at 70 % = 6440 rpm
+        T.Check(lit(ShiftLights.Compute(6400, 9200, 0)) == 0, "shift lights: off below 70 % of the shift rpm");
+        var half = ShiftLights.Compute(7820, 9200, 0);
         T.Check(lit(half) == 5 && half[0] == ShiftLights.Yellow && half[3] == ShiftLights.Red && half[5] == 0, "shift lights: half way = 5 LEDs");
-        T.Check(lit(ShiftLights.Compute(7999, 7000, 8000, 0)) == 9, "shift lights: just below the limit = all 9");
-        var b1 = ShiftLights.Compute(8100, 7000, 8000, 0.01); var b2 = ShiftLights.Compute(8100, 7000, 8000, 0.01 + 1.0 / 16);
-        T.Check(lit(b1) == 9 && b1[0] == ShiftLights.Blue && lit(b2) == 0, "shift lights: blink blue at the limit");
-        T.Check(lit(ShiftLights.Compute(7500, 0, 0, 0)) == 0 && lit(ShiftLights.Compute(0, 7000, 8000, 0)) == 0, "shift lights: off without a range or engine");
+        T.Check(lit(ShiftLights.Compute(9190, 9200, 0)) == 9, "shift lights: just below the shift rpm = all 9");
+        var b1 = ShiftLights.Compute(9300, 9200, 0.01); var b2 = ShiftLights.Compute(9300, 9200, 0.01 + 1.0 / 16);
+        T.Check(lit(b1) == 9 && b1[0] == ShiftLights.Blue && lit(b2) == 0, "shift lights: blink blue from GT7's shift rpm on (reachable below the limiter)");
+        T.Check(lit(ShiftLights.Compute(7500, 0, 0)) == 0 && lit(ShiftLights.Compute(0, 9200, 0)) == 0, "shift lights: off without a shift rpm or engine");
+        var late = new LedConfig { ShiftStartPercent = 85 };
+        T.Check(lit(ShiftLights.Compute(7000, 9200, 0, late)) == 0 && lit(ShiftLights.Compute(7000, 9200, 0)) > 0, "shift lights: later start when set higher");
 
         // ---- LED settings and side LEDs ----
         {
@@ -227,7 +230,7 @@ static class CoreTests
             T.Check(!loaded.On("spin") && loaded.On("lock") && loaded.Colour("lock") == 0x123456 && Math.Abs(loaded.LapCloseSeconds - 0.8) < 1e-9,
                     "LEDs: settings survive save and load");
             var own = new LedConfig(); own.SetColour("rev1", 0x00FF00);
-            T.Check(ShiftLights.Compute(7100, 7000, 8000, 0, own)[0] == ShiftLights.Green, "LEDs: own colour for the shift lights");
+            T.Check(ShiftLights.Compute(7900, 9200, 0, own)[0] == ShiftLights.Green, "LEDs: own colour for the shift lights");
         }
         {
             Func<int, int, int, int, float, Telemetry> tel = (lap, total, last, best, fuel) =>

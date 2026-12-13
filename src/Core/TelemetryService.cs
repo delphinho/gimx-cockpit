@@ -126,7 +126,7 @@ namespace GimxCockpit.Core
             {
                 if (test != null) ledTest = null;
                 c = settings.WheelShiftLights && live && t.Rpm > 1f
-                    ? ShiftLights.Compute(t.Rpm, t.MinAlertRpm, t.MaxAlertRpm, secs, cfg)
+                    ? ShiftLights.Compute(t.Rpm, t.MinAlertRpm, secs, cfg)
                     : new ushort[ShiftLights.Count];
             }
             // send on every change, and once a second anyway (in case something else wrote to the LEDs)

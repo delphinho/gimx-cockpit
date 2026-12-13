@@ -31,6 +31,8 @@ namespace GimxCockpit.Core
         readonly Dictionary<string, int> colours = new Dictionary<string, int>();
         public double LapCloseSeconds = DefaultLapCloseSeconds;   // up to this much slower than the best lap = "close" (yellow)
         public bool Gear = true;                                  // the gear on the wheel's display
+        public const double DefaultShiftStartPercent = 70;
+        public double ShiftStartPercent = DefaultShiftStartPercent;  // the rev LEDs start at this % of GT7's shift rpm
 
         public LedConfig()
         {
@@ -56,6 +58,7 @@ namespace GimxCockpit.Core
             foreach (var k in ColourKeys) l.Add("led_colour_" + k + "=" + Colour(k).ToString("X6"));
             l.Add("led_lap_close=" + LapCloseSeconds.ToString("0.0#", CultureInfo.InvariantCulture));
             l.Add("led_gear=" + (Gear ? "1" : "0"));
+            l.Add("led_shift_start=" + ShiftStartPercent.ToString("0", CultureInfo.InvariantCulture));
             return l;
         }
 
@@ -63,6 +66,12 @@ namespace GimxCockpit.Core
         public bool Parse(string key, string v)
         {
             if (key == "led_gear") { Gear = v != "0"; return true; }
+            if (key == "led_shift_start")
+            {
+                double d;
+                if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) ShiftStartPercent = Math.Max(50, Math.Min(98, d));
+                return true;
+            }
             if (key == "led_lap_close")
             {
                 double d;
@@ -99,29 +108,31 @@ namespace GimxCockpit.Core
 
         public const double BlinkHz = 8;
 
-        public static ushort[] Compute(float rpm, float minAlert, float maxAlert, double timeSeconds)
+        public static ushort[] Compute(float rpm, float shiftRpm, double timeSeconds)
         {
-            return Compute(rpm, minAlert, maxAlert, timeSeconds, Defaults);
+            return Compute(rpm, shiftRpm, timeSeconds, Defaults);
         }
 
         /// <summary>
-        /// The LEDs for this moment. GT7 gives each car a shift-light range (minAlert .. maxAlert rpm): the LEDs fill
-        /// up across that range (3 + 3 + 3 in the colours rev1, rev2, rev3), and at maxAlert all of them blink in revlimit.
-        /// Returns all off when there is no range or the car is not running.
+        /// The LEDs for this moment. GT7 sends the rpm where its own shift light flashes (MinAlertRpm, close to the limiter;
+        /// its second value MaxAlertRpm lies above what the engine reaches). The LEDs fill up from ShiftStartPercent of
+        /// that rpm (3 + 3 + 3 in the colours rev1, rev2, rev3) and from the shift rpm on all of them blink in revlimit.
+        /// Returns all off when there is no shift rpm or the car is not running.
         /// </summary>
-        public static ushort[] Compute(float rpm, float minAlert, float maxAlert, double timeSeconds, LedConfig cfg)
+        public static ushort[] Compute(float rpm, float shiftRpm, double timeSeconds, LedConfig cfg)
         {
             var c = new ushort[Count];
-            if (rpm <= 1f || minAlert <= 0f || maxAlert <= minAlert) return c;
-            if (rpm >= maxAlert)
+            if (rpm <= 1f || shiftRpm <= 0f) return c;
+            if (rpm >= shiftRpm)
             {
                 bool lit = ((long)Math.Floor(timeSeconds * BlinkHz * 2)) % 2 == 0;
                 ushort col = cfg.Wheel("revlimit");
                 for (int i = 0; i < Count; i++) c[i] = lit ? col : Off;
                 return c;
             }
-            if (rpm <= minAlert) return c;
-            int n = (int)Math.Ceiling(Count * (rpm - minAlert) / (maxAlert - minAlert));
+            float start = shiftRpm * (float)(cfg.ShiftStartPercent / 100.0);
+            if (rpm <= start) return c;
+            int n = (int)Math.Ceiling(Count * (rpm - start) / (shiftRpm - start));
             n = Math.Max(0, Math.Min(Count, n));
             ushort c1 = cfg.Wheel("rev1"), c2 = cfg.Wheel("rev2"), c3 = cfg.Wheel("rev3");
             for (int i = 0; i < n; i++) c[i] = i < 3 ? c1 : i < 6 ? c2 : c3;
@@ -131,8 +142,9 @@ namespace GimxCockpit.Core
         /// <summary>A short demo for the test: the LEDs fill up twice, then blink.</summary>
         public static ushort[] Demo(double t, LedConfig cfg)
         {
-            if (t < 2.0) return Compute((float)(1000 + 1000 * (t % 1.0)), 1000, 2000, t, cfg);
-            return Compute(2000, 1000, 2000, t, cfg);
+            float start = (float)(10000 * cfg.ShiftStartPercent / 100.0);
+            if (t < 2.0) return Compute((float)(start + (10000 - start) * (t % 1.0)), 10000, t, cfg);
+            return Compute(10000, 10000, t, cfg);
         }
         public static ushort[] Demo(double t) { return Demo(t, Defaults); }
 
