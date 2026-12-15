@@ -8,6 +8,62 @@ using GimxCockpit.Core;
 
 namespace GimxCockpit.UI
 {
+    /// <summary>
+    /// A label that paints into a buffer first. Plain labels erase and redraw on screen, which flickers when their
+    /// text changes many times a second (rpm, lap time, status lines).
+    /// </summary>
+    class SmoothLabel : Label
+    {
+        public SmoothLabel()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        }
+    }
+
+    /// <summary>
+    /// The lap list of the dashboard, drawn by hand. A native ListView repaints in several passes
+    /// (background, header, rows), which flickers next to values that change 20 times a second.
+    /// </summary>
+    class LapTable : Control
+    {
+        public sealed class Row { public string Lap, Time, Delta; public Color TimeColor, DeltaColor, LapColor; }
+        readonly List<Row> rows = new List<Row>();
+        public int RowHeight = 28, HeaderHeight = 24;
+
+        public LapTable()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Theme.Panel;
+        }
+
+        public void SetRows(IEnumerable<Row> r) { rows.Clear(); rows.AddRange(r); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+            int w = ClientSize.Width, xTime = 60, deltaW = 90;
+            var flagsL = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
+            var flagsR = TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
+            TextRenderer.DrawText(g, "Lap", Theme.Small, new Rectangle(4, 0, xTime - 4, HeaderHeight), Theme.Muted, flagsL);
+            TextRenderer.DrawText(g, "Time", Theme.Small, new Rectangle(xTime, 0, w - xTime - deltaW, HeaderHeight), Theme.Muted, flagsL);
+            TextRenderer.DrawText(g, "Δ best", Theme.Small, new Rectangle(w - deltaW, 0, deltaW - 4, HeaderHeight), Theme.Muted, flagsR);
+            using (var pen = new Pen(Theme.Line))
+            {
+                int y = HeaderHeight;
+                foreach (var r in rows)
+                {
+                    if (y >= ClientSize.Height) break;
+                    g.DrawLine(pen, 0, y, w, y);
+                    TextRenderer.DrawText(g, r.Lap, Theme.Body, new Rectangle(4, y, xTime - 4, RowHeight), r.LapColor, flagsL);
+                    TextRenderer.DrawText(g, r.Time, Theme.Mono, new Rectangle(xTime, y, w - xTime - deltaW, RowHeight), r.TimeColor, flagsL);
+                    TextRenderer.DrawText(g, r.Delta, Theme.Mono, new Rectangle(w - deltaW, y, deltaW - 4, RowHeight), r.DeltaColor, flagsR);
+                    y += RowHeight;
+                }
+            }
+        }
+    }
+
     /// <summary>A check box drawn as a toggle switch (same API as CheckBox).</summary>
     class ToggleSwitch : CheckBox
     {

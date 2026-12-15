@@ -9,13 +9,16 @@ using System.Reflection;
 
 namespace GimxCockpit.Core
 {
-    /// <summary>Overall strength (0..1) and one gain per effect (0..2).</summary>
+    /// <summary>Overall strength (0..1), one gain per effect (0..2) and the strength of GT7's own force feedback.</summary>
     public sealed class FfbTuning
     {
         /// <summary>Keys in the order they are saved. "strength" is the overall strength, the others are effect gains.</summary>
-        public static readonly string[] Keys = { "strength", "engine", "rev", "spin", "lock", "kerb", "shift", "impact" };
+        public static readonly string[] Keys = { "strength", "engine", "rev", "spin", "lock", "kerb", "shift", "impact", "game" };
 
         public double Strength = 0.35, Engine = 1, Rev = 1, Spin = 1, Lock = 1, Kerb = 1, Shift = 1, Impact = 1;
+        /// <summary>Strength of GT7's own force feedback (1 = as the game sends it), applied live by gimx.exe.</summary>
+        public double Game = 1;
+        public const double GameMin = 0.25, GameMax = 1.5;
 
         public FfbTuning Clone() { return (FfbTuning)MemberwiseClone(); }
 
@@ -31,13 +34,14 @@ namespace GimxCockpit.Core
                 case "kerb": return Kerb;
                 case "shift": return Shift;
                 case "impact": return Impact;
+                case "game": return Game;
             }
             throw new ArgumentException("unknown key " + key);
         }
 
         public void Set(string key, double v)
         {
-            v = key == "strength" ? Math.Max(0, Math.Min(1, v)) : Math.Max(0, Math.Min(2, v));
+            v = key == "strength" ? Math.Max(0, Math.Min(1, v)) : key == "game" ? Math.Max(GameMin, Math.Min(GameMax, v)) : Math.Max(0, Math.Min(2, v));
             switch (key)
             {
                 case "strength": Strength = v; break;
@@ -48,6 +52,7 @@ namespace GimxCockpit.Core
                 case "kerb": Kerb = v; break;
                 case "shift": Shift = v; break;
                 case "impact": Impact = v; break;
+                case "game": Game = v; break;
                 default: throw new ArgumentException("unknown key " + key);
             }
         }

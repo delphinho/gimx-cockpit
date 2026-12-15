@@ -27,6 +27,7 @@ namespace GimxCockpit.Core
         public double FfbGainKerb = 1.0;
         public double FfbGainShift = 1.0;
         public double FfbGainImpact = 1.0;
+        public double FfbGame = 1.0;              // strength of GT7's own force feedback, standard for every car
         // effect strengths of single racing cars (Gr.1-Gr.4), by GT7 car id; all other cars use the fields above
         public bool PerCarFfb = true;
         public bool AlsoChangeStandard = false;
@@ -76,6 +77,9 @@ namespace GimxCockpit.Core
                     case "ffb_gain_kerb": s.FfbGainKerb = ParseGain(v); break;
                     case "ffb_gain_shift": s.FfbGainShift = ParseGain(v); break;
                     case "ffb_gain_impact": s.FfbGainImpact = ParseGain(v); break;
+                    case "ffb_game":
+                        double fg; if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out fg)) s.FfbGame = Math.Max(FfbTuning.GameMin, Math.Min(FfbTuning.GameMax, fg));
+                        break;
                     case "per_car_ffb": s.PerCarFfb = v != "0"; break;
                     case "also_change_standard": s.AlsoChangeStandard = v == "1"; break;
                     case "check_updates": s.CheckUpdates = v != "0"; break;
@@ -123,14 +127,14 @@ namespace GimxCockpit.Core
         public FfbTuning StandardTuning()
         {
             return new FfbTuning { Strength = FfbStrength, Engine = FfbGainEngine, Rev = FfbGainRev, Spin = FfbGainSpin,
-                                   Lock = FfbGainLock, Kerb = FfbGainKerb, Shift = FfbGainShift, Impact = FfbGainImpact };
+                                   Lock = FfbGainLock, Kerb = FfbGainKerb, Shift = FfbGainShift, Impact = FfbGainImpact, Game = FfbGame };
         }
 
         void SetStandard(string key, double v)
         {
             var t = StandardTuning(); t.Set(key, v);
             FfbStrength = t.Strength; FfbGainEngine = t.Engine; FfbGainRev = t.Rev; FfbGainSpin = t.Spin;
-            FfbGainLock = t.Lock; FfbGainKerb = t.Kerb; FfbGainShift = t.Shift; FfbGainImpact = t.Impact;
+            FfbGainLock = t.Lock; FfbGainKerb = t.Kerb; FfbGainShift = t.Shift; FfbGainImpact = t.Impact; FfbGame = t.Game;
         }
 
         /// <summary>The car whose own settings apply: the given car if it is a Gr.1-Gr.4 car and per-car settings are on, else 0.</summary>
@@ -206,6 +210,7 @@ namespace GimxCockpit.Core
                 "ffb_gain_kerb=" + FfbGainKerb.ToString("0.00", CultureInfo.InvariantCulture),
                 "ffb_gain_shift=" + FfbGainShift.ToString("0.00", CultureInfo.InvariantCulture),
                 "ffb_gain_impact=" + FfbGainImpact.ToString("0.00", CultureInfo.InvariantCulture),
+                "ffb_game=" + FfbGame.ToString("0.00", CultureInfo.InvariantCulture),
                 "per_car_ffb=" + (PerCarFfb ? "1" : "0"),
                 "also_change_standard=" + (AlsoChangeStandard ? "1" : "0"),
                 "check_updates=" + (CheckUpdates ? "1" : "0"),

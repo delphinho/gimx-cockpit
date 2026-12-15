@@ -69,6 +69,10 @@ namespace GimxCockpit.Core
             this.gimxRunning = gimxRunning;
         }
 
+        int lastCar;
+        /// <summary>The strength of GT7's own force feedback that is sent to gimx.exe right now (1 = unchanged).</summary>
+        public volatile float GameGain = 1f;
+
         public bool FfbEnabled
         {
             get { return settings.TelemetryEnrichFfb; }
@@ -181,7 +185,8 @@ namespace GimxCockpit.Core
             // the wheel-button toggle is handled in MainForm (physical input watcher), like the reconnect button
 
             // the receiver runs while a page needs it, while FFB is on, or while recording
-            bool needRx = hasIp && (DisplayWanted || ffbOn || FfbTest || (LedsWanted && LedFound));
+            // (also while GIMX runs: the car decides how strong GT7's own force feedback is)
+            bool needRx = hasIp && (DisplayWanted || ffbOn || FfbTest || running || (LedsWanted && LedFound));
             if (needRx && !Rx.Running) Rx.Start(ip);
             else if (!needRx && Rx.Running && !Rx.Recording) Rx.Stop();
 
@@ -192,6 +197,12 @@ namespace GimxCockpit.Core
             UpdateLeds(lt, le);
             // the strengths of the car being driven: a Gr.1-Gr.4 car's own, otherwise the standard ones
             FfbTuning tu = settings != null ? settings.EffectiveTuning(lt.Valid ? lt.CarId : 0) : new FfbTuning();
+            // GT7's own force feedback: the strength of the car driven last. It stays while the game pauses,
+            // loads or shows a menu, so the force doesn't change on its way back to the track.
+            if (Rx.Connected && lt.Valid && lt.CarId > 0) lastCar = lt.CarId;
+            double game = settings != null ? settings.EffectiveTuning(lastCar).Game : 1.0;
+            ffb.GameGain = (float)Math.Max(FfbTuning.GameMin, Math.Min(FfbTuning.GameMax, game));
+            GameGain = ffb.GameGain;
             float strength = (float)tu.Strength;
             if (strength < 0f) strength = 0f; if (strength > 1f) strength = 1f;
 
@@ -246,7 +257,11 @@ namespace GimxCockpit.Core
                     ffb.SendOff();
                 }
             }
-            // when the feature is off we simply stop sending; gimx.exe fades out on its own
+            else if (running)
+            {
+                // effects off: keep telling gimx.exe the strength of GT7's own force (no packets = back to 100 %)
+                ffb.SendOff();
+            }
         }
     }
 }

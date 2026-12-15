@@ -21,13 +21,13 @@ namespace GimxCockpit.UI
         readonly SettingsPage settings;
         readonly SideNav nav = new SideNav { Dock = DockStyle.Fill };
         readonly StatusBlock statusBlock = new StatusBlock { Dock = DockStyle.Bottom, Height = 132 };
-        readonly Label pageTitle = new Label { AutoSize = true, Font = Theme.PageTitle, ForeColor = Theme.Text, BackColor = Theme.Back };
-        readonly Label pageSub = new Label { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, BackColor = Theme.Back, UseMnemonic = false };
+        readonly Label pageTitle = new SmoothLabel { AutoSize = true, Font = Theme.PageTitle, ForeColor = Theme.Text, BackColor = Theme.Back };
+        readonly Label pageSub = new SmoothLabel { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, BackColor = Theme.Back, UseMnemonic = false };
         static readonly string[] PageNames = { "Drive", "Dashboard", "GT7 FFB", "Wheel LEDs", "Settings", "Log" };
         static readonly string[] PageSubs = {
             "Start GIMX and see your wheel and pedals live.",
             "Live data from Gran Turismo 7.",
-            "Force-feedback effects from GT7's telemetry, added to the steering force.",
+            "The strength of GT7's force feedback per car, and extra effects from GT7's telemetry.",
             "The LEDs and display of a Fanatec wheel on this PC.",
             "Your GIMX profile, the connection and the app.",
             "Everything GIMX and GIMX Cockpit report." };
@@ -39,6 +39,13 @@ namespace GimxCockpit.UI
                                                          ActiveLinkColor = Theme.Text, VisitedLinkColor = Theme.Accent, BackColor = Theme.Back };
         string updateUrl;
         int statusTick;
+
+        // WS_EX_COMPOSITED: Windows draws the whole window, children included, into one buffer and shows it at once.
+        // Without it the many live values (20 updates a second) flicker, each control erasing and redrawing on screen.
+        protected override CreateParams CreateParams
+        {
+            get { var cp = base.CreateParams; cp.ExStyle |= 0x02000000; return cp; }
+        }
 
         public MainForm(AppState state, string startupNote)
         {

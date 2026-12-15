@@ -109,7 +109,24 @@ GT7 sends no damage, no tyre compound and no tyre wear, so the Dashboard can't s
 
 GIMX Cockpit can turn GT7's telemetry into **extra effects on your wheel**: you feel the engine, the rev
 limiter, wheelspin, locking wheels, kerbs and bumps, gear shifts and impacts on top of the force feedback
-the game sends. GT7 must send its data (see [3.1](#31-connect-to-the-ps5)).
+the game sends. It can also make **GT7's own force feedback** stronger or weaker for each car.
+GT7 must send its data (see [3.1](#31-connect-to-the-ps5)).
+
+### 4.0 GT7 force feedback strength
+
+The **Strength** card has a slider **GT7 force feedback** (25–150 %, default 100 %, marked on the slider). It scales the
+force GT7 itself sends, for example to calm down a car that is too heavy, or to give a light one more weight.
+
+- It works **live** while GIMX runs: no restart, and whether the telemetry effects are on or off. The card shows the
+  strength GIMX uses right now.
+- Like the effect strengths it is kept **per car** for Gr.1–Gr.4 cars (see [4.2](#42-own-settings-for-every-racing-car));
+  road cars use the standard value. When you change cars, the new strength is reached smoothly within a second.
+- During menus, pauses and loading the strength of the car you drove last stays.
+- **Above 100 %** the strongest forces can't get stronger than your wheel base allows: they are cut off and details are
+  lost there. Below 100 % nothing is lost.
+- It changes the steering force (constant force); spring and damper effects stay as the game sends them.
+- If GIMX Cockpit stops sending (closed or crashed while GIMX runs), GIMX goes back to 100 % within a second or two.
+- It needs the improved `gimx.exe` of GIMX Cockpit 2.1 or newer.
 
 ### 4.1 The effects
 
@@ -127,7 +144,7 @@ GIMX runs.
 | **Impact** | When you hit a wall or another car (a sudden jump of the car's horizontal acceleration) | A hard jolt that dies away within half a second |
 
 **Strength**
-- **Overall strength** (0–100 %, default 35 %) sets all effects at once.
+- **Telemetry effects** in the *Strength* card (0–100 %, default 35 %) sets all effects at once.
 - Each effect has its own slider from **0 to 200 %** (default 100 %, marked on the slider). The thin bar under its name shows how strong it is right now. Turn down what you do not like,
   0 % switches an effect off.
 - Every slider has a value box next to it: type a value and press Enter. In the box or on a clicked slider the
@@ -152,7 +169,7 @@ GIMX runs.
 GT7 tells which car you drive. The card **Settings for** shows it with its group. For **Gr.1, Gr.2, Gr.3 and Gr.4
 cars** the strengths are kept per car:
 
-- Move *Strength* or any effect slider while driving such a car: the car gets its own settings, saved at once.
+- Move a *Strength* slider (GT7 force feedback or telemetry effects) or any effect slider while driving such a car: the car gets its own settings, saved at once.
   The card says *Own settings*, and values that differ from your standard settings are blue.
 - The next time you drive that car, its settings are loaded by themselves.
 - The list at the top of the card picks what the sliders show and change: the standard settings or any
@@ -278,13 +295,16 @@ The bundled `gimx.exe` is GIMX 8.0 with these changes (source and details in [`g
 - **Reconnects in the log:** when the console or the Brook re-initialises the wheel, the log says so.
 - **Telemetry effects:** receives the effect values from GIMX Cockpit and mixes them into the force feedback
   of your wheel; the engine vibration plays as a smooth sine effect on the wheel.
+- **GT7 force feedback per car:** scales the force GT7 sends by the strength GIMX Cockpit asks for, live and smoothly.
 
 ## 10. Safety and privacy
 
 - **Bounded force:** the telemetry effects add at most about 15 % of full force on top of the game's force,
   fade in and out over 0.2 seconds, and fade out by themselves within a quarter of a second if GIMX Cockpit
-  stops sending (closed, crashed, switched off). With the effects off, the force from the game reaches the
-  wheel unchanged.
+  stops sending (closed, crashed, switched off). With the effects off and *GT7 force feedback* at 100 %, the force
+  from the game reaches the wheel unchanged.
+- **GT7 force feedback strength:** limited to 25–150 %, changes at most 100 % per second, never beyond full force,
+  and goes back to 100 % by itself when GIMX Cockpit stops sending.
 - **Update check:** the only other connection GIMX Cockpit makes is the update check to github.com, which you
   can switch off in *Settings*.
 - **Reading only:** GIMX Cockpit only reads the telemetry GT7 broadcasts on your network. It does not sign in

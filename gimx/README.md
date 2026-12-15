@@ -60,7 +60,8 @@ running, which is what a reconnect of the wheel adapter looks like. Repeats with
 GIMX Cockpit can read the telemetry that Gran Turismo 7 sends over the network and add extra effects
 to the steering force: engine vibration, rev limiter, wheelspin, lock-up, kerbs/bumps and gear shifts.
 GIMX Cockpit works out how strong each effect should be and sends the values to `127.0.0.1:29810`
-(UDP, about 100 packets per second, a fixed 36-byte layout described in `tele_fx.c`). The new
+(UDP, about 100 packets per second, a fixed 40-byte layout described in `tele_fx.c`; the 36-byte packets of
+GIMX Cockpit before 2.1 are still accepted). The new
 `tele_fx` module receives them and the OS haptic sink (the one GIMX uses for wheels it has no
 special driver for, such as a Simucube) mixes them into the force GT7 sends:
 
@@ -72,6 +73,17 @@ special driver for, such as a Simucube) mixes them into the force GT7 sends:
 - with no effect active, the sink behaves exactly as before.
 
 Nothing is sent to the console: the effects only reach your own wheel.
+
+**Strength of the game's force per car (`core/tele_fx.c`, `core/haptic/sink/haptic_sink_os.c`)**
+The same packet carries a strength for the constant force GT7 sends (25 to 150 %, 100 % = unchanged), which
+GIMX Cockpit takes from the settings of the car being driven. The OS sink multiplies the console's constant force
+by it, live, without a restart:
+
+- a new strength is reached smoothly (at most 100 % per second), so changing cars never gives a jolt;
+- without packets for one second (GIMX Cockpit closed or crashed) the strength goes back to 100 % the same way;
+- the result is capped at full scale, so above 100 % the strongest forces are cut off;
+- spring and damper effects are not changed;
+- at 100 %, and without telemetry effects, the sink passes the console's force through exactly as before.
 
 **Smooth sine effect (`shared/gimxinput/src/sdl/sdlinput.c`)**
 A periodic (sine) effect used to be started again on every update, which resets its phase and turns the

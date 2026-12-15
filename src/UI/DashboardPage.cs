@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Drawing;
 using System.Linq;
@@ -26,24 +27,23 @@ namespace GimxCockpit.UI
         readonly RimGauge gameWheel = new RimGauge { PlayStation = true, Dock = DockStyle.Fill };     // actual in-game angle (GT7 packet B)
 
         readonly CarTyres tyres = new CarTyres { Dock = DockStyle.Fill };
-        readonly Label lapHead = new Label { Dock = DockStyle.Top, Height = 22, ForeColor = Theme.Muted, BackColor = Theme.Panel, Font = Theme.Cap, TextAlign = ContentAlignment.MiddleRight };
-        readonly Label running = new Label { Dock = DockStyle.Top, Height = 44, Font = Theme.NumberSmall, ForeColor = Theme.Text, BackColor = Theme.Selected, TextAlign = ContentAlignment.MiddleRight, Padding = new Padding(0, 0, 12, 0) };
-        readonly ListView lapList = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable,
-                                                   BorderStyle = BorderStyle.None, BackColor = Theme.Panel, ForeColor = Theme.Text, Font = Theme.Body };
+        readonly Label lapHead = new SmoothLabel { Dock = DockStyle.Top, Height = 22, ForeColor = Theme.Muted, BackColor = Theme.Panel, Font = Theme.Cap, TextAlign = ContentAlignment.MiddleRight };
+        readonly Label running = new SmoothLabel { Dock = DockStyle.Top, Height = 44, Font = Theme.NumberSmall, ForeColor = Theme.Text, BackColor = Theme.Selected, TextAlign = ContentAlignment.MiddleRight, Padding = new Padding(0, 0, 12, 0) };
+        readonly LapTable lapList = new LapTable { Dock = DockStyle.Fill };
         readonly BarMeter[] effects = new BarMeter[7];
         static readonly string[] EffectNames = { "Engine vibration", "Rev limit", "Wheelspin", "Lock-up", "Kerb / bump", "Shift", "Impact" };
-        readonly Label fuelNow = new Label { AutoSize = true, Font = Theme.Number, ForeColor = Theme.Text };
-        readonly Label fuelCap = new Label { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted };
+        readonly Label fuelNow = new SmoothLabel { AutoSize = true, Font = Theme.Number, ForeColor = Theme.Text };
+        readonly Label fuelCap = new SmoothLabel { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted };
         readonly BarMeter fuelBar = new BarMeter { Compact = true, CaptionWidth = 0, Caption = "", BarColor = Theme.Ok, Height = 20, ValueText = "" };
-        readonly Label fuelInfo = new Label { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, UseMnemonic = false };
-        readonly Label fuelVerdict = new Label { AutoSize = true, Font = Theme.Bold, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly Label fuelInfo = new SmoothLabel { AutoSize = true, Font = Theme.Body, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly Label fuelVerdict = new SmoothLabel { AutoSize = true, Font = Theme.Bold, ForeColor = Theme.Muted, UseMnemonic = false };
 
-        readonly Label status = new Label { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+        readonly Label status = new SmoothLabel { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         readonly FlatButton recordBtn = new FlatButton("● Record CSV") { Width = 160, Height = 34, Dock = DockStyle.Right };
-        readonly Label recordState = new Label { AutoSize = false, Dock = DockStyle.Right, Width = 420, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight, UseMnemonic = false };
+        readonly Label recordState = new SmoothLabel { AutoSize = false, Dock = DockStyle.Right, Width = 420, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight, UseMnemonic = false };
         string lapKey;
 
-        static Label Num() { return new Label { AutoSize = true, Font = Theme.Number, ForeColor = Theme.Text, Text = "–", Margin = new Padding(0) }; }
+        static Label Num() { return new SmoothLabel { AutoSize = true, Font = Theme.Number, ForeColor = Theme.Text, Text = "–", Margin = new Padding(0) }; }
 
         public DashboardPage(AppState state)
         {
@@ -96,23 +96,6 @@ namespace GimxCockpit.UI
 
             // lap times
             var lapsCard = new Card("Lap times") { Dock = DockStyle.Fill, Margin = new Padding(10, 0, 0, 10) };
-            lapList.Columns.Add("Lap", 60); lapList.Columns.Add("Time", 120); lapList.Columns.Add("Δ best", 90, HorizontalAlignment.Right);
-            lapList.OwnerDraw = true;
-            lapList.DrawColumnHeader += (s, e) =>
-            {
-                using (var b = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
-                TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Small, e.Bounds, Theme.Muted,
-                    (e.Header.TextAlign == HorizontalAlignment.Right ? TextFormatFlags.Right : TextFormatFlags.Left) | TextFormatFlags.VerticalCenter);
-            };
-            lapList.DrawItem += (s, e) => { using (var b = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds); };
-            lapList.DrawSubItem += (s, e) =>
-            {
-                using (var b = new SolidBrush(Theme.Panel)) e.Graphics.FillRectangle(b, e.Bounds);
-                using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Top, e.Bounds.Right, e.Bounds.Top);
-                var col = e.SubItem.ForeColor;
-                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, e.ColumnIndex == 0 ? Theme.Body : Theme.Mono, e.Bounds, col,
-                    (e.ColumnIndex == 2 ? TextFormatFlags.Right : TextFormatFlags.Left) | TextFormatFlags.VerticalCenter);
-            };
             var lapBody = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
             lapBody.Controls.Add(lapList);
             lapBody.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Theme.Panel });
@@ -120,7 +103,7 @@ namespace GimxCockpit.UI
             lapsCard.Controls.Add(lapBody);
             lapsCard.Controls.Add(lapHead);
             lapHead.Dock = DockStyle.None; lapHead.SetBounds(0, 10, 10, 22); lapHead.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lapsCard.Resize += (s, e) => { lapHead.SetBounds(lapsCard.Width - 200, 12, 182, 22); lapList.Columns[1].Width = Math.Max(90, lapList.ClientSize.Width - 160); };
+            lapsCard.Resize += (s, e) => { lapHead.SetBounds(lapsCard.Width - 200, 12, 182, 22); };
             grid.Controls.Add(lapsCard, 2, 1);
 
             // tyres
@@ -178,7 +161,7 @@ namespace GimxCockpit.UI
         static Control Stat(string caption, Label value)
         {
             var p = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel, Margin = new Padding(0) };
-            var c = new Label { Text = caption.ToUpperInvariant(), AutoSize = true, Font = Theme.Cap, ForeColor = Theme.Muted, Location = new Point(0, 8) };
+            var c = new SmoothLabel { Text = caption.ToUpperInvariant(), AutoSize = true, Font = Theme.Cap, ForeColor = Theme.Muted, Location = new Point(0, 8) };
             value.Location = new Point(0, 26);
             p.Controls.Add(value); p.Controls.Add(c);
             return p;
@@ -274,26 +257,22 @@ namespace GimxCockpit.UI
             string key = best + ":" + string.Join(",", laps.Select(l => l.Number + "=" + l.Ms).ToArray());
             if (key == lapKey) return;
             lapKey = key;
-            lapList.BeginUpdate();
-            lapList.Items.Clear();
+            var rows = new List<LapTable.Row>();
             if (laps.Count == 0)
-            {
-                var it = new ListViewItem("–") { UseItemStyleForSubItems = false };
-                it.SubItems.Add("No laps yet").ForeColor = Theme.Muted; it.SubItems.Add("");
-                it.ForeColor = Theme.Muted;
-                lapList.Items.Add(it);
-            }
+                rows.Add(new LapTable.Row { Lap = "–", Time = "No laps yet", Delta = "", LapColor = Theme.Muted, TimeColor = Theme.Muted, DeltaColor = Theme.Muted });
             foreach (var l in laps)
             {
-                var it = new ListViewItem(l.Number.ToString()) { UseItemStyleForSubItems = false, ForeColor = Theme.Text };
                 bool isBest = l.Ms == best;
                 double d = (l.Ms - best) / 1000.0;
-                var tsub = it.SubItems.Add(LapTimer.Format(l.Ms)); tsub.ForeColor = isBest ? Theme.Ok : Theme.Text;
-                var dsub = it.SubItems.Add(isBest ? "best" : "+" + d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
-                dsub.ForeColor = isBest ? Theme.Ok : d <= app.Settings.Leds.LapCloseSeconds ? Theme.Warn : Theme.Error;
-                lapList.Items.Add(it);
+                rows.Add(new LapTable.Row
+                {
+                    Lap = l.Number.ToString(), LapColor = Theme.Text,
+                    Time = LapTimer.Format(l.Ms), TimeColor = isBest ? Theme.Ok : Theme.Text,
+                    Delta = isBest ? "best" : "+" + d.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                    DeltaColor = isBest ? Theme.Ok : d <= app.Settings.Leds.LapCloseSeconds ? Theme.Warn : Theme.Error
+                });
             }
-            lapList.EndUpdate();
+            lapList.SetRows(rows);
         }
 
         // three wheels: your real wheel base, what GIMX transmits, and the actual in-game angle (GT7 packet B)

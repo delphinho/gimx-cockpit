@@ -1,7 +1,7 @@
 /*
  GIMX Cockpit telemetry effects.
  License: GPLv3
- Written for GIMX Cockpit (2026-12-12): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
+ Written for GIMX Cockpit (2026-12-12, game force strength 2026-12-15): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
 
  GIMX Cockpit computes the effect intensities from Gran Turismo 7 telemetry and sends them here,
  to 127.0.0.1:29810, as a small fixed-size packet at ~100 Hz. This module turns those slow-moving
@@ -57,7 +57,14 @@ typedef struct {
     float lockup;            /* 0..1 */
     float kerb;              /* 0..1 */
     float shift;             /* 0..1 */
+    float gameGain;          /* strength of the game's own constant force, 1 = unchanged (40-byte packet only) */
 } s_fx_packet;
+
+#define TELE_FX_OLD_SIZE    36            /* GIMX Cockpit before 2.1: no gameGain */
+#define GAIN_MIN            0.25
+#define GAIN_MAX            1.5
+#define GAIN_TIMEOUT_MS     1000.0        /* no packet for this long -> back to 1.0 */
+#define GAIN_RATE           1.0           /* gain change per second (0.5 -> 1.0 takes 0.5 s) */
 #pragma pack(pop)
 
 /* amplitude (in constant-force units) that each effect reaches at value 1.0 */
@@ -92,6 +99,9 @@ static unsigned long packets_seen = 0;
 static int was_active = 0;
 static double last_status_ms = 0.0;
 static int last_offset = 0;
+static double game_gain = 1.0;     /* smoothed strength of the game's force */
+static double gain_target = 1.0;
+static int last_logged_gain = 100;
 
 static void diag(const char * fmt, ...) {
     va_list ap;
@@ -176,7 +186,9 @@ static void drain(double now) {
     s_fx_packet p;
     for (;;) {
         int n = recv(sock, (char *) &p, sizeof(p), 0);
-        if (n != (int) sizeof(p)) {
+        if (n == TELE_FX_OLD_SIZE) {
+            p.gameGain = 1.0f;
+        } else if (n != (int) sizeof(p)) {
             break;
         }
         if (p.magic != TELE_FX_MAGIC) {
@@ -189,6 +201,14 @@ static void drain(double now) {
         latest = p;
         last_packet_ms = now;
     }
+}
+
+double tele_fx_game_gain(void) {
+    return game_gain;
+}
+
+int tele_fx_gain_active(void) {
+    return (game_gain != 1.0 || gain_target != 1.0) ? 1 : 0;
 }
 
 int tele_fx_active(void) {
@@ -217,6 +237,25 @@ int tele_fx_update(int *sine_mag, int *sine_period_ms, int *engine_offset) {
     t_sec += dt;
 
     drain(now);
+
+    /* strength of the game's own force: follows GIMX Cockpit, back to 1.0 when it goes quiet */
+    double gt = 1.0;
+    if ((now - last_packet_ms) < GAIN_TIMEOUT_MS && latest.gameGain == latest.gameGain) { /* not NaN */
+        gt = clampd((double) latest.gameGain, GAIN_MIN, GAIN_MAX);
+    }
+    gain_target = gt;
+    if (game_gain < gain_target) {
+        game_gain += GAIN_RATE * dt;
+        if (game_gain > gain_target) game_gain = gain_target;
+    } else if (game_gain > gain_target) {
+        game_gain -= GAIN_RATE * dt;
+        if (game_gain < gain_target) game_gain = gain_target;
+    }
+    int pct = (int) (gain_target * 100.0 + 0.5);
+    if (pct != last_logged_gain) {
+        last_logged_gain = pct;
+        diag("game force feedback strength %d%%", pct);
+    }
 
     /* target envelope: on only while a recent packet says master > 0 */
     double target = 0.0;

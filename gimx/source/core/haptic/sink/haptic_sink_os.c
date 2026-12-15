@@ -1,7 +1,7 @@
 /*
  Copyright (c) 2016 Mathieu Laurendeau <mat.lau@laposte.net>
  License: GPLv3
- Modified for GIMX Cockpit (2026-12-12): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
+ Modified for GIMX Cockpit (2026-12-12, 2026-12-15): see gimx/README.md of https://github.com/delphinho/gimx-cockpit
  */
 
 #include <stdlib.h>
@@ -17,7 +17,17 @@ struct haptic_sink_state {
     int base;          // last constant-force level from the console (0 when not playing)
     int fx_was_active; // to restore the clean base once when effects switch off
     int has_sine;      // the wheel can play a hardware sine (smooth engine rumble)
+    int gain_was_active; // to restore the clean base once when the game strength is back to 1
+    int last_level;    // last constant force sent while the game strength is not 1
 };
+
+// the console's constant force at the strength GIMX Cockpit asks for (per car)
+static int scaled_base(const struct haptic_sink_state * state) {
+    double v = (double) state->base * tele_fx_game_gain();
+    if (v > 32767.0) v = 32767.0;
+    if (v < -32767.0) v = -32767.0;
+    return (int) (v >= 0 ? v + 0.5 : v - 0.5);
+}
 
 static void dump_event(const GE_Event * event) {
 
@@ -81,8 +91,8 @@ static void haptic_sink_os_process(struct haptic_sink_state * state, const s_hap
         event.type = GE_JOYCONSTANTFORCE;
         // remember the steering force the console wants; the telemetry effects ride on top of it
         state->base = data->playing ? data->constant.level : 0;
-        if (tele_fx_active()) {
-            // while effects run, the update tick owns the constant-force output (base + oscillation)
+        if (tele_fx_active() || tele_fx_gain_active()) {
+            // while effects run or the game strength is not 1, the update tick owns the constant-force output
             return;
         }
         if (data->playing) {
@@ -175,9 +185,9 @@ static void haptic_sink_os_update(struct haptic_sink_state * state) {
         // engine rumble: a smooth hardware sine where the wheel supports it, else folded into the force
         if (state->has_sine) {
             sine_event(state, sine_mag, sine_period);
-            constant_event(state, state->base + off);
+            constant_event(state, scaled_base(state) + off);
         } else {
-            constant_event(state, state->base + off + engine_off);
+            constant_event(state, scaled_base(state) + off + engine_off);
         }
         if (!state->fx_was_active) {
             printf("[tele_fx] sink: effects on, joystick %d, base=%d sine=%s mag=%d period=%dms transient=%d\n",
@@ -185,12 +195,26 @@ static void haptic_sink_os_update(struct haptic_sink_state * state) {
             fflush(stdout);
         }
         state->fx_was_active = 1;
+        state->last_level = 0x7fffffff;
     } else if (state->fx_was_active) {
-        // effects just switched off: silence the sine and restore the clean steering force once
+        // effects just switched off: silence the sine and restore the steering force once
         state->fx_was_active = 0;
         if (state->has_sine) sine_event(state, 0, sine_period);
+        state->last_level = scaled_base(state);
+        constant_event(state, state->last_level);
+    } else if (tele_fx_gain_active()) {
+        // no effects, but the game strength is not 1: send the scaled force whenever it changes
+        int level = scaled_base(state);
+        if (!state->gain_was_active || level != state->last_level) {
+            constant_event(state, level);
+            state->last_level = level;
+        }
+    } else if (state->gain_was_active) {
+        // the game strength is back to 1: the console's force goes through unchanged again
         constant_event(state, state->base);
+        state->last_level = 0x7fffffff;
     }
+    state->gain_was_active = tele_fx_gain_active();
 }
 
 static s_haptic_core_ids haptic_sink_os_ids[] = {

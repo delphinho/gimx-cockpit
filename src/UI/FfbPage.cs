@@ -21,7 +21,7 @@ namespace GimxCockpit.UI
 
         readonly ToggleSwitch ffbSwitch = new ToggleSwitch { Text = "Telemetry effects", Font = Theme.Section, Width = 230, Height = 34 };
         readonly FlatButton ffbTestBtn = new FlatButton("● Test vibration") { Width = 160, Height = 34 };
-        readonly Label ffbState = new Label { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+        readonly Label ffbState = new SmoothLabel { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         bool lastFfbEnabled, lastFfbTest, syncing;
 
         // car
@@ -30,9 +30,9 @@ namespace GimxCockpit.UI
         sealed class CarChoice { public int Id; public string Text; public override string ToString() { return Text; } }
         readonly ComboBox carPick = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380, MaxDropDownItems = 20 };
         bool fillingPick;
-        readonly Label carBadge = new Label { AutoSize = true, Font = Theme.Bold, Padding = new Padding(6, 2, 6, 2), UseMnemonic = false };
-        readonly Label carStatus = new Label { AutoSize = true, Font = Theme.Bold, ForeColor = Theme.Muted, UseMnemonic = false };
-        readonly Label carHint = new Label { AutoSize = false, Height = 36, Width = 400, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly Label carBadge = new SmoothLabel { AutoSize = true, Font = Theme.Bold, Padding = new Padding(6, 2, 6, 2), UseMnemonic = false };
+        readonly Label carStatus = new SmoothLabel { AutoSize = true, Font = Theme.Bold, ForeColor = Theme.Muted, UseMnemonic = false };
+        readonly Label carHint = new SmoothLabel { AutoSize = false, Height = 36, Width = 400, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false };
         readonly FlatButton carReset = new FlatButton("Reset to standard") { Width = 160, Height = 32 };
         readonly ToggleSwitch perCar = new ToggleSwitch { Text = "Remember settings per car (Gr.1–Gr.4)", AutoSize = true };
         readonly ToggleSwitch alsoStd = new ToggleSwitch { Text = "Also change my standard settings", AutoSize = true };
@@ -41,6 +41,9 @@ namespace GimxCockpit.UI
         // strengths
         readonly FlatSlider strength = new FlatSlider { Minimum = 0, Maximum = 100, Height = 30 };
         TextBox strengthNum;
+        readonly FlatSlider gameStrength = new FlatSlider { Minimum = 25, Maximum = 150, Mark = 100, Height = 30 };
+        TextBox gameNum;
+        readonly Label gameNow = new SmoothLabel { AutoSize = true, Font = Theme.Small, ForeColor = Color.FromArgb(169, 184, 208), UseMnemonic = false, Margin = new Padding(0, 0, 0, 12) };
         sealed class TuningRow { public string Key; public FlatSlider Slider; public TextBox Pct; public FlatButton Test; public BarMeter Live; }
         readonly List<TuningRow> tuningRows = new List<TuningRow>();
         static readonly string[,] EffectDefs = {
@@ -65,7 +68,7 @@ namespace GimxCockpit.UI
             Controls.Add(page);
             for (int i = 0; i < 3; i++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 220));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 270));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 4 * 92));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 120));
@@ -123,25 +126,36 @@ namespace GimxCockpit.UI
             alsoStd.CheckedChanged += (s, e) => { app.Settings.AlsoChangeStandard = alsoStd.Checked; app.Settings.Save(); RefreshCar(); };
             carReset.Click += (s, e) => { app.Settings.ForgetCar(carId); app.Settings.Save(); RefreshCar(); };
 
-            // overall strength
-            var strCard = new Card("Overall strength") { Dock = DockStyle.Fill, Margin = new Padding(10, 0, 0, 10), Fill = Theme.Selected, Outline = Color.FromArgb(44, 74, 122), HeadingColor = Color.FromArgb(169, 198, 245) };
+            // strengths: GT7's own force feedback, and the telemetry effects
+            var strCard = new Card("Strength") { Dock = DockStyle.Fill, Margin = new Padding(10, 0, 0, 10), Fill = Theme.Selected, Outline = Color.FromArgb(44, 74, 122), HeadingColor = Color.FromArgb(169, 198, 245) };
             var strFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Selected };
-            var strRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Selected, Margin = new Padding(0, 6, 0, 10) };
+            Func<string, Label> caption = text => new SmoothLabel { Text = text, AutoSize = true, Font = Theme.Bold, ForeColor = Theme.Text, UseMnemonic = false, Margin = new Padding(0, 0, 0, 0) };
+            Func<FlatSlider, TextBox, FlowLayoutPanel> sliderRow = (sl, num) =>
+            {
+                var r = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Selected, Margin = new Padding(0, 2, 0, 2) };
+                sl.Margin = new Padding(0, 2, 8, 0); num.Margin = new Padding(0, 4, 0, 0);
+                r.Controls.Add(sl); r.Controls.Add(num);
+                r.Controls.Add(new SmoothLabel { Text = "%", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(3, 8, 0, 0) });
+                return r;
+            };
+            gameNum = FineSlider.Attach(gameStrength, v => ChangeTuning("game", v / 100.0));
             strengthNum = FineSlider.Attach(strength, v => ChangeTuning("strength", v / 100.0));
-            strength.Margin = new Padding(0, 2, 8, 0); strengthNum.Margin = new Padding(0, 4, 0, 0);
-            strRow.Controls.Add(strength); strRow.Controls.Add(strengthNum);
-            strRow.Controls.Add(new Label { Text = "%", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(3, 8, 0, 0) });
-            strFlow.Controls.Add(strRow);
-            strFlow.Controls.Add(new Label { Text = "Scales every effect. Your wheel base's own strength counts too: with a strong base, start low.",
-                                             AutoSize = false, Width = 300, Height = 48, ForeColor = Color.FromArgb(169, 184, 208), Font = Theme.Small, UseMnemonic = false });
-            strFlow.Resize += (s, e) => strength.Width = Math.Max(80, strFlow.ClientSize.Width - 80);
+            strFlow.Controls.Add(caption("GT7 force feedback"));
+            strFlow.Controls.Add(sliderRow(gameStrength, gameNum));
+            strFlow.Controls.Add(gameNow);
+            strFlow.Controls.Add(caption("Telemetry effects"));
+            strFlow.Controls.Add(sliderRow(strength, strengthNum));
+            strFlow.Controls.Add(new SmoothLabel { Text = "Scales every effect. Your wheel base's own strength counts too.",
+                                             AutoSize = false, Width = 300, Height = 34, ForeColor = Color.FromArgb(169, 184, 208), Font = Theme.Small, UseMnemonic = false });
+            strFlow.Resize += (s, e) => { strength.Width = gameStrength.Width = Math.Max(80, strFlow.ClientSize.Width - 80); };
+            new ToolTip().SetToolTip(gameStrength, "The force GT7 sends, for this car: 100 % = as the game sends it. Changes live, no GIMX restart. Above 100 % the strongest forces are cut off.");
             strCard.Controls.Add(strFlow);
             grid.Controls.Add(strCard, 2, 1);
 
             // effects
             var effHead = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Back };
-            effHead.Controls.Add(new Label { Text = "Arrow keys or mouse wheel: 1 %  ·  with Shift: 10 %  ·  0 % switches an effect off", Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight });
-            effHead.Controls.Add(new Label { Text = "Effects", Dock = DockStyle.Left, Width = 200, Font = Theme.Section, ForeColor = Theme.Text, TextAlign = ContentAlignment.MiddleLeft });
+            effHead.Controls.Add(new SmoothLabel { Text = "Arrow keys or mouse wheel: 1 %  ·  with Shift: 10 %  ·  0 % switches an effect off", Dock = DockStyle.Fill, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleRight });
+            effHead.Controls.Add(new SmoothLabel { Text = "Effects", Dock = DockStyle.Left, Width = 200, Font = Theme.Section, ForeColor = Theme.Text, TextAlign = ContentAlignment.MiddleLeft });
             grid.Controls.Add(effHead, 0, 2); grid.SetColumnSpan(effHead, 3);
             var effGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, BackColor = Theme.Back, Margin = new Padding(0) };
             effGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); effGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -179,8 +193,8 @@ namespace GimxCockpit.UI
             var live = new BarMeter { Compact = true, CaptionWidth = 0, Caption = "", ValueText = "", Height = 10, Dock = DockStyle.Top, BarColor = Theme.Accent };
             info.Controls.Add(live);
             info.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 4, BackColor = Theme.Panel });
-            info.Controls.Add(new Label { Text = what, Dock = DockStyle.Top, Height = 18, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false });
-            info.Controls.Add(new Label { Text = name, Dock = DockStyle.Top, Height = 22, Font = Theme.Bold, ForeColor = Theme.Text, UseMnemonic = false });
+            info.Controls.Add(new SmoothLabel { Text = what, Dock = DockStyle.Top, Height = 18, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false });
+            info.Controls.Add(new SmoothLabel { Text = name, Dock = DockStyle.Top, Height = 22, Font = Theme.Bold, ForeColor = Theme.Text, UseMnemonic = false });
             var slider = new FlatSlider { Minimum = 0, Maximum = 200, Mark = 100, Anchor = AnchorStyles.Left | AnchorStyles.Right, Height = 30 };
             var num = FineSlider.Attach(slider, v => ChangeTuning(key, v / 100.0));
             num.Anchor = AnchorStyles.Left;
@@ -188,7 +202,7 @@ namespace GimxCockpit.UI
             new ToolTip().SetToolTip(test, "Test this effect (GIMX must be running)");
             test.Click += (s, e) => ToggleEffectTest(key);
             row.Controls.Add(info, 0, 0); row.Controls.Add(slider, 1, 0); row.Controls.Add(num, 2, 0);
-            row.Controls.Add(new Label { Text = "%", AutoSize = true, ForeColor = Theme.Muted, Anchor = AnchorStyles.Left }, 3, 0);
+            row.Controls.Add(new SmoothLabel { Text = "%", AutoSize = true, ForeColor = Theme.Muted, Anchor = AnchorStyles.Left }, 3, 0);
             row.Controls.Add(test, 4, 0);
             card.Controls.Add(row);
             tuningRows.Add(new TuningRow { Key = key, Slider = slider, Pct = num, Test = test, Live = live });
@@ -272,6 +286,9 @@ namespace GimxCockpit.UI
             else if (carId > 0 && drivenCar > 0 && carId != drivenCar && rx.Connected) carStatus.Text += "  ·  not the car you are driving";
             FillCarPick();
 
+            int gv = (int)Math.Round(Math.Max(FfbTuning.GameMin, Math.Min(FfbTuning.GameMax, eff.Game)) * 100);
+            if (gameStrength.Value != gv) gameStrength.Value = gv;
+            gameNum.ForeColor = own && Math.Abs(eff.Game - std.Game) > 0.004 ? Color.FromArgb(127, 178, 255) : Theme.Text;
             int sv = (int)Math.Round(Math.Max(0, Math.Min(1, eff.Strength)) * 100);
             if (strength.Value != sv) strength.Value = sv;
             strengthNum.ForeColor = own && Math.Abs(eff.Strength - std.Strength) > 0.004 ? Color.FromArgb(127, 178, 255) : Theme.Text;
@@ -322,7 +339,7 @@ namespace GimxCockpit.UI
             savedList.SuspendLayout();
             foreach (Control c in savedList.Controls.Cast<Control>().ToList()) { savedList.Controls.Remove(c); c.Dispose(); }
             if (ids.Count == 0)
-                savedList.Controls.Add(new Label { Text = "None yet: pick a Gr.1–Gr.4 car above (or drive one) and move a slider.", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 4, 0, 6), UseMnemonic = false });
+                savedList.Controls.Add(new SmoothLabel { Text = "None yet: pick a Gr.1–Gr.4 car above (or drive one) and move a slider.", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(0, 4, 0, 6), UseMnemonic = false });
             foreach (int id in ids)
             {
                 int car = id;
@@ -330,8 +347,8 @@ namespace GimxCockpit.UI
                 var del = new FlatButton("✕") { Width = 36, Height = 32, Dock = DockStyle.Right };
                 new ToolTip().SetToolTip(del, "Forget this car's settings");
                 del.Click += (s, e) => { app.Settings.ForgetCar(car); app.Settings.Save(); RefreshCar(); };
-                var grp = new Label { Dock = DockStyle.Left, Width = 56, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, Font = Theme.Bold, Text = CarDb.RaceGroup(car) ?? "–" };
-                var text = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Text, UseMnemonic = false,
+                var grp = new SmoothLabel { Dock = DockStyle.Left, Width = 56, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Muted, Font = Theme.Bold, Text = CarDb.RaceGroup(car) ?? "–" };
+                var text = new SmoothLabel { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Text, UseMnemonic = false,
                                        Text = CarDb.Name(car) + (car == drivenCar ? "   ·  driving now" : "") };
                 var show = new FlatButton(car == carId ? "Shown" : "Show", car == carId ? Theme.Selected : (Color?)null) { Width = 80, Height = 32, Dock = DockStyle.Right, Enabled = car != carId };
                 show.Click += (s, e) => { carId = car; RefreshCar(); };
@@ -366,6 +383,9 @@ namespace GimxCockpit.UI
             // a car you start driving is shown; a car picked by hand stays until you drive another one
             if (rx.Connected && t.Valid && t.CarId > 0 && t.CarId != drivenCar) { drivenCar = t.CarId; carId = t.CarId; RefreshCar(); }
             bool live = rx.Connected && t.Valid;
+            string now = !app.GimxRunning ? "Applies while GIMX runs, without a restart"
+                       : "Now in GIMX: " + (int)Math.Round(app.Telemetry.GameGain * 100) + " %";
+            if (gameNow.Text != now) gameNow.Text = now;
             float[] ev = { e.EngineAmp, e.RevLimit, e.Wheelspin, e.Lockup, e.Kerb, e.Shift, e.Impact };
             for (int i = 0; i < tuningRows.Count; i++) tuningRows[i].Live.Set(live ? ev[i] : 0, "");
         }

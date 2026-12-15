@@ -204,10 +204,12 @@ wheelspin, lock-up, kerbs and bumps, gear shifts and impacts. The **Dashboard** 
 
 1. Switch on the PS5. PC and PS5 must be on the same network.
 2. *Settings* → *Connection* → **Detect**. The PS5's address is filled in and saved.
-3. Open **GT7 FFB** and switch on **Telemetry effects**. Set **Overall strength** low
+3. Open **GT7 FFB** and switch on **Telemetry effects**. In the *Strength* card set **Telemetry effects** low
    (for example 20–35 %), especially with a strong wheel base.
 4. With GIMX running, press **Test vibration**: you should feel a gentle hum. Press it again to stop.
 5. Drive. Tune the single effects with their sliders; switch everything off with the **FFB** button on your wheel.
+6. Is GT7's own force too strong or too weak for a car? Change **GT7 force feedback** in the *Strength* card while
+   you drive it: it applies at once, and Gr.1–Gr.4 cars remember it.
 
 ![GT7 FFB](screenshots/gt7-ffb.png)
 

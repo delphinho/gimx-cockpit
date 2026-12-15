@@ -1,6 +1,7 @@
 // Sends telemetry-derived effect parameters to the patched gimx.exe over a local UDP socket.
 // gimx.exe turns these slow-moving intensities into an oscillation that it adds on top of the
-// steering force. Layout must match s_fx_packet in core/tele_fx.c (little-endian).
+// steering force, and the strength of GT7's own force (per car). Layout must match s_fx_packet in
+// core/tele_fx.c (little-endian). gimx.exe before 2.1 only accepts the old 36-byte packet.
 using System;
 using System.Net;
 using System.Net.Sockets;
@@ -14,7 +15,10 @@ namespace GimxCockpit.Core
 
         readonly object sync = new object();
         UdpClient udp;
-        readonly byte[] buf = new byte[36];   // uint magic + 8 floats
+        readonly byte[] buf = new byte[40];   // uint magic + 9 floats
+
+        /// <summary>Strength of GT7's own force feedback, sent with every packet (1 = unchanged).</summary>
+        public float GameGain = 1f;
 
         void Ensure()
         {
@@ -44,6 +48,7 @@ namespace GimxCockpit.Core
                     PutF(buf, ref o, lockup);
                     PutF(buf, ref o, kerb);
                     PutF(buf, ref o, shift);
+                    PutF(buf, ref o, GameGain);
                     udp.Send(buf, buf.Length);
                 }
                 catch (Exception) { /* gimx.exe may not be running yet – harmless */ }

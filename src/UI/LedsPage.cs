@@ -12,7 +12,7 @@ namespace GimxCockpit.UI
         readonly AppState app;
         readonly Timer timer = new Timer { Interval = 40 };
         readonly LedWheelPreview preview = new LedWheelPreview { Dock = DockStyle.Fill };
-        readonly Label ledState = new Label { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Body, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+        readonly Label ledState = new SmoothLabel { AutoSize = false, Dock = DockStyle.Fill, Font = Theme.Body, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
         readonly FlatButton ledOrderBtn = new FlatButton("Which LED is which?") { Width = 180, Height = 34 };
         readonly FlatButton ledDefaultsBtn = new FlatButton("Default colours") { Width = 150, Height = 34 };
         sealed class LedRow { public string Key; public ToggleSwitch Check; public FlatButton Test; public List<Panel> Swatches = new List<Panel>(); }
@@ -54,7 +54,7 @@ namespace GimxCockpit.UI
             var prevCard = new Card("Live  ·  what your wheel shows") { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 10, 0) };
             var prevBody = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
             prevBody.Controls.Add(preview);
-            prevBody.Controls.Add(new Label { Text = "Press ▶ next to an effect to see it here and on the wheel. The picture works without a wheel, too.",
+            prevBody.Controls.Add(new SmoothLabel { Text = "Press ▶ next to an effect to see it here and on the wheel. The picture works without a wheel, too.",
                                               Dock = DockStyle.Bottom, Height = 40, Font = Theme.Small, ForeColor = Theme.Muted, TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false });
             prevCard.Controls.Add(prevBody);
             grid.Controls.Add(prevCard, 0, 1);
@@ -98,8 +98,8 @@ namespace GimxCockpit.UI
                 lastLedText = null; UpdateLedUi();
             };
             var text = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Panel };
-            text.Controls.Add(new Label { Text = where, Dock = DockStyle.Top, Height = 18, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false });
-            text.Controls.Add(new Label { Text = name, Dock = DockStyle.Top, Height = 24, Font = Theme.Bold, ForeColor = Theme.Text, UseMnemonic = false, Padding = new Padding(0, 6, 0, 0) });
+            text.Controls.Add(new SmoothLabel { Text = where, Dock = DockStyle.Top, Height = 18, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false });
+            text.Controls.Add(new SmoothLabel { Text = name, Dock = DockStyle.Top, Height = 24, Font = Theme.Bold, ForeColor = Theme.Text, UseMnemonic = false, Padding = new Padding(0, 6, 0, 0) });
             var swatches = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Theme.Panel, Padding = new Padding(0, 14, 0, 0) };
             var tip = new ToolTip();
             foreach (var ck in colourKeys)
@@ -126,7 +126,7 @@ namespace GimxCockpit.UI
                 tip.SetToolTip(startPct, "The LEDs start at this % of the rpm where GT7 flashes its shift light; all blink from there on");
                 startPct.ValueChanged += (s, e) => { app.Settings.Leds.ShiftStartPercent = (double)startPct.Value; app.Settings.Save(); };
                 extra.Controls.Add(startPct);
-                extra.Controls.Add(new Label { Text = "% start", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 5, 0, 0) });
+                extra.Controls.Add(new SmoothLabel { Text = "% start", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 5, 0, 0) });
             }
             if (key == "laptime")
             {
@@ -136,7 +136,7 @@ namespace GimxCockpit.UI
                 tip.SetToolTip(close, "\"Close\" (yellow) = at most this many seconds slower than your best lap");
                 close.ValueChanged += (s, e) => { app.Settings.Leds.LapCloseSeconds = (double)close.Value; app.Settings.Save(); };
                 extra.Controls.Add(close);
-                extra.Controls.Add(new Label { Text = "s = close", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 5, 0, 0) });
+                extra.Controls.Add(new SmoothLabel { Text = "s = close", AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 5, 0, 0) });
             }
             r.Test = new FlatButton("▶") { Width = 40, Height = 36, Anchor = AnchorStyles.Right };
             tip.SetToolTip(r.Test, "Show this effect on the wheel for a few seconds");

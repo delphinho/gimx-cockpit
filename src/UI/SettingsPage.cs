@@ -84,16 +84,16 @@ namespace GimxCockpit.UI
             var delayRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Panel, Margin = new Padding(0) };
             var dl = Theme.MakeLabel("Waiting time before restarting GIMX", Theme.Bold); dl.Margin = new Padding(0, 5, 8, 0);
             delayRow.Controls.Add(dl); delayRow.Controls.Add(delay);
-            delayRow.Controls.Add(new Label { Text = "s", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 0, 0) });
+            delayRow.Controls.Add(new SmoothLabel { Text = "s", AutoSize = true, ForeColor = Theme.Muted, Margin = new Padding(4, 6, 0, 0) });
             aflow.Controls.Add(delayRow);
-            var delayHelp = new Label { AutoSize = false, Width = 330, Height = 92, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(0, 6, 0, 0),
+            var delayHelp = new SmoothLabel { AutoSize = false, Width = 330, Height = 92, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(0, 6, 0, 0),
                 Text = "If GIMX stops by itself while you drive, for example because the adapter's USB connection dropped, GIMX Cockpit starts it again after this many seconds (1–60). Only with \"Restart automatically\" on (Drive). After more than 5 restarts in a minute it waits longer: then check the adapter and cable." };
             aflow.Controls.Add(delayHelp);
             aflow.Controls.Add(Spacer());
             var updates = new ToggleSwitch { Text = "Check GitHub for a new version at start", AutoSize = true, Checked = app.Settings.CheckUpdates };
             updates.CheckedChanged += (s, e) => { app.Settings.CheckUpdates = updates.Checked; app.Settings.Save(); };
             aflow.Controls.Add(updates);
-            var upHelp = new Label { AutoSize = false, Width = 330, Height = 48, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(0, 4, 0, 0),
+            var upHelp = new SmoothLabel { AutoSize = false, Width = 330, Height = 48, Font = Theme.Small, ForeColor = Theme.Muted, UseMnemonic = false, Margin = new Padding(0, 4, 0, 0),
                 Text = "Asks github.com once at start which release is the latest. No data about you or your setup is sent (GitHub sees your IP address, as any website does)." };
             aflow.Controls.Add(upHelp);
             aflow.Controls.Add(Spacer());

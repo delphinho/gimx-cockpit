@@ -241,7 +241,7 @@ namespace GimxCockpit.UI
             gainTips.SetToolTip(l, explanation + " (\"" + key + "\" in the GIMX file)");
             var tb = new FlatSlider { Minimum = 0, Maximum = 200, Mark = 100, Height = 32 };
             var v = FineSlider.Attach(tb, null);   // the slider's ValueChanged below does the rest
-            var pctLabel = new Label { Text = "%", AutoSize = true, ForeColor = Theme.Muted, BackColor = Theme.Panel };
+            var pctLabel = new SmoothLabel { Text = "%", AutoSize = true, ForeColor = Theme.Muted, BackColor = Theme.Panel };
             p.Controls.Add(l); p.Controls.Add(tb); p.Controls.Add(v); p.Controls.Add(pctLabel);
             p.Resize += (s, e) =>
             {

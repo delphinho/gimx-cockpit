@@ -41,9 +41,10 @@ A full walk-through of every page and feature: **[What GIMX Cockpit can do](docs
 **GT7 FFB**
 - **Telemetry effects on your wheel**, on top of the game's force feedback: engine vibration (a smooth
   sine that follows the rpm), rev limiter, wheelspin, lock-up, kerbs and bumps, gear shifts, impacts
+- **GT7 force feedback strength per car** (25–150 %): makes the game's own force stronger or weaker, live, no GIMX restart
 - One overall strength slider plus a 0–200 % slider for each effect, with a value box (1 % steps with arrows or mouse wheel)
 - **Test each effect on its own:** ▶ next to an effect plays it for 3 seconds (*Impact*: one single hit) at its current strength, no driving needed
-- **Own settings per car:** every Gr.1–Gr.4 car remembers its effect strengths and loads them when you drive it again;
+- **Own settings per car:** every Gr.1–Gr.4 car remembers its effect strengths and its GT7 force feedback strength and loads them when you drive it again;
   pick any car to set it up without driving; optionally, tuning a car changes your standard settings at the same time
 - Switch the effects on and off in the app or with the **FFB button on your wheel**, also while driving.
   They pause by themselves in menus
@@ -126,7 +127,7 @@ another device asks for the smaller packet A, GT7 may send that instead; then th
    Assign the **PS** button and, if you like, **Reconnect** and **FFB** in the button box. *Save*.
 3. **Drive:** choose the profile and the COM port of the GIMX adapter.
 4. **GT7 telemetry (optional):** switch on the PS5, *Settings* → **Detect**, then under *GT7 FFB*
-   switch on *Telemetry effects*. Start with a low *Overall strength*.
+   switch on *Telemetry effects*. Start with a low *Telemetry effects* strength.
 
 ### Startup order (PS5 with a Brook adapter)
 

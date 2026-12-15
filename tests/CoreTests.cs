@@ -198,6 +198,23 @@ static class CoreTests
         ct2.ForgetCar(3405);
         T.Check(!ct2.HasOwnTuning(3405) && Math.Abs(ct2.EffectiveTuning(3405).Kerb - 1.0) < 1e-9, "per car: reset to standard");
 
+        // ---- strength of GT7's own force feedback, per car ----
+        var gt = AppSettings.Load("/tmp/cockpit_game.txt");
+        if (File.Exists(gt.FilePath)) File.Delete(gt.FilePath);
+        gt = AppSettings.Load("/tmp/cockpit_game.txt");
+        T.Check(Math.Abs(gt.EffectiveTuning(0).Game - 1.0) < 1e-9 && Math.Abs(gt.EffectiveTuning(3405).Game - 1.0) < 1e-9, "game strength: 100 % by default");
+        gt.SetTuning(3405, "game", 0.8);
+        gt.SetTuning(0, "game", 1.1);
+        gt.Save();
+        var gt2 = AppSettings.Load("/tmp/cockpit_game.txt");
+        T.Check(Math.Abs(gt2.EffectiveTuning(3405).Game - 0.8) < 0.005 && Math.Abs(gt2.FfbGame - 1.1) < 0.005
+                && Math.Abs(gt2.EffectiveTuning(3337).Game - 1.1) < 0.005,
+                "game strength: per car and standard, saved and reloaded");
+        var clamp = new FfbTuning(); clamp.Set("game", 5); double hi = clamp.Game; clamp.Set("game", 0); 
+        T.Check(Math.Abs(hi - FfbTuning.GameMax) < 1e-9 && Math.Abs(clamp.Game - FfbTuning.GameMin) < 1e-9, "game strength: limited to 25-150 %");
+        var oldCar = FfbTuning.Parse("0.30,1.00,1.00,1.00,1.00,0.70,1.00,1.00", new FfbTuning { Game = 1.2 });   // saved by 2.0
+        T.Check(Math.Abs(oldCar.Kerb - 0.7) < 1e-9 && Math.Abs(oldCar.Game - 1.2) < 1e-9, "game strength: older car settings keep the standard");
+
         // ---- update check ----
         string tag, url;
         T.Check(UpdateCheck.Parse("{\"url\":\"x\",\"html_url\":\"https://github.com/delphinho/gimx-cockpit/releases/tag/v1.8.0\",\"tag_name\": \"v1.8.0\"}", out tag, out url)
